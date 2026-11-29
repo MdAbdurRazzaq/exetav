@@ -144,9 +144,12 @@ def _sha256_file(path: Path) -> tuple[str | None, str | None]:
     except OSError as exc:
         return None, f"cannot stat file: {exc.strerror or exc}"
     h = hashlib.sha256()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 16), b""):
-            h.update(chunk)
+    try:
+        with path.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 16), b""):
+                h.update(chunk)
+    except OSError as exc:
+        return None, f"cannot read file: {exc.strerror or type(exc).__name__}"
     return h.hexdigest(), None
 
 
@@ -275,6 +278,13 @@ def _resolve_link(root: Path, handoff_rel: str, target: str) -> Path:
     return resolve_within(root, joined)
 
 
+def _unexaminable(category: str, subject: str, exc: OSError, evidence: str) -> Finding:
+    """An `unknown` finding for a path the operating system would not let the tool examine (TRC-023C)."""
+    return Finding("unknown", category, subject,
+                   _clip(f"path could not be examined: {exc.strerror or type(exc).__name__}"), evidence,
+                   "Check the permissions of the path; its state is unknown.")
+
+
 def _check_one_reference(root: Path, handoff_rel: str, ref: Reference, findings: list[Finding]) -> None:
     evidence = f"handoff:{ref.line}"
     try:
@@ -286,11 +296,20 @@ def _check_one_reference(root: Path, handoff_rel: str, ref: Reference, findings:
         findings.append(Finding("rejected", "reference", ref.target, _clip(str(exc)), evidence,
                                 "Use a path inside the project root."))
         return
-    if not resolved.exists():
+    except OSError as exc:
+        findings.append(_unexaminable("reference", ref.target, exc, evidence))
+        return
+    try:
+        exists = resolved.exists()
+        is_dir = exists and resolved.is_dir()
+    except OSError as exc:
+        findings.append(_unexaminable("reference", ref.target, exc, evidence))
+        return
+    if not exists:
         findings.append(Finding("stale", "reference", ref.target,
                                 "referenced path does not exist", evidence,
                                 "Update or remove the reference in the handoff."))
-    elif resolved.is_dir():
+    elif is_dir:
         findings.append(Finding("unknown", "reference", ref.target,
                                 "referenced path is a directory; not inspected", evidence))
     else:
@@ -313,7 +332,15 @@ def _check_manifest_evidence(root: Path, manifest: Manifest, findings: list[Find
             findings.append(Finding("rejected", "evidence", entry.path, _clip(str(exc)), evidence,
                                     "Use a repository-relative path inside the project root."))
             continue
-        if not resolved.is_file():
+        except OSError as exc:
+            findings.append(_unexaminable("evidence", entry.path, exc, evidence))
+            continue
+        try:
+            is_file = resolved.is_file()
+        except OSError as exc:
+            findings.append(_unexaminable("evidence", entry.path, exc, evidence))
+            continue
+        if not is_file:
             findings.append(Finding("stale", "evidence", entry.path, "evidence file is missing", evidence,
                                     "Regenerate the evidence file or correct the manifest path."))
             continue
@@ -425,8 +452,16 @@ def run_preflight(project_root: str | Path, handoff_path: str | Path,
     except (ValueError, PathSafetyError) as exc:
         report.errors.append(f"handoff must lie inside the project root: {exc}")
         return report
+    except OSError as exc:
+        report.errors.append(f"cannot read handoff: {exc.strerror or type(exc).__name__}")
+        return report
     handoff_file = root / handoff_rel
-    if not handoff_file.is_file():
+    try:
+        handoff_found = handoff_file.is_file()
+    except OSError as exc:
+        report.errors.append(f"cannot read handoff: {exc.strerror or type(exc).__name__}")
+        return report
+    if not handoff_found:
         report.errors.append(f"handoff not found: {handoff_path}")
         return report
     try:
@@ -445,6 +480,9 @@ def run_preflight(project_root: str | Path, handoff_path: str | Path,
             manifest_rel = _relative_to_root(root, manifest_path, "manifest")
         except (ValueError, PathSafetyError) as exc:
             report.errors.append(f"manifest must lie inside the project root: {exc}")
+            return report
+        except OSError as exc:
+            report.errors.append(f"cannot read manifest: {exc.strerror or type(exc).__name__}")
             return report
         try:
             manifest = load_manifest(root / manifest_rel)

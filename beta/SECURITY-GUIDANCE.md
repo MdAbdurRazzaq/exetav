@@ -19,6 +19,8 @@ Do not treat a Siftelo result as a security decision, as an approval, or as evid
 - Disables `core.fsmonitor` and `core.untrackedCache` on the command line.
 - Refuses to run `status` if the local configuration defines a filter driver, `core.worktree`,
   `core.attributesFile`, `core.excludesFile`, any `include` or `includeIf`, or any per-worktree configuration.
+  It also refuses to run `status` when it cannot finish that audit, for example because a Git metadata directory
+  such as `.git/worktrees` is not readable (TRC-023C). An unreadable location is never read as "nothing there".
 - Reads Git metadata outside the project root only when you pass `--allow-external-git-metadata`.
 - Reads files only inside the project root, after following symlinks and junctions. Rejects `..`, absolute paths,
   drive letters, colons (alternate data streams) and reserved Windows device names.

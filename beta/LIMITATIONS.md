@@ -23,6 +23,16 @@ Claims here reflect what was tested. Anything not listed as tested is untested.
   where the repository's metadata lives, Siftelo stops inspecting that repository. It reports a `git-metadata`
   `unknown` finding, `status_inspected` false and `dirty` null, and exits 3 unless another finding takes
   precedence (TRC-022C). It does not retry or guess.
+- **Unreadable metadata and files are `unknown`, not a crash (TRC-023C).** If the operating system refuses access
+  while Siftelo audits the Git configuration (for example `.git/worktrees` cannot be listed) it does not run
+  `status`: `status_inspected` is false, `dirty` is null, and a `working-tree` `unknown` finding says why. If it
+  cannot examine the object `alternates` location, the metadata boundary is treated as unconfirmed (a
+  `git-metadata` `unknown`). An evidence file or referenced path that cannot be read or examined is an `unknown`
+  finding for that item, and an unreadable handoff or manifest is an input error (exit 2). These cases exit 3 unless
+  another finding is a contradiction (exit 1). Only access failures (`OSError`) are handled; Siftelo never changes
+  permissions and does not try to work around a refusal. Tested with real access removal on Windows (an ACL deny
+  entry) and with injected failures on every platform; the equivalent POSIX `chmod` tests are in the suite but
+  have not yet been run on a POSIX machine in this cycle.
 - **Revision lines are always current-state claims.** Every `HEAD:`, `Commit:` and `SHA:` line is checked against
   the current HEAD on its own, in any order (TRC-022E). There is no syntax for a historical revision, and none is
   inferred from narrative: only the exact keys count. A list of earlier commits must not use those keys.

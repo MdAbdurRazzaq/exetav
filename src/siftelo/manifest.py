@@ -188,4 +188,6 @@ def load_manifest(path: Path) -> Manifest:
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError as exc:
         raise ManifestError("manifest is not valid UTF-8") from exc
+    except OSError as exc:
+        raise ManifestError(f"cannot read manifest: {exc.strerror or exc}") from exc
     return parse_manifest_text(text)

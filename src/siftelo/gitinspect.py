@@ -22,13 +22,16 @@ Order of operations for one inspection:
    parent, so Git cannot discover an enclosing repository.
 3. `rev-parse --absolute-git-dir` and `--git-common-dir`: both must lie inside
    the root unless approved. Object `alternates` are external metadata too. If
-   either command fails, times out or returns nothing, the boundary cannot be
-   confirmed: inspection stops with `blocked_reason` set (TRC-022C).
+   either command fails, times out or returns nothing, or if the `alternates`
+   location cannot be examined (an access failure), the boundary cannot be
+   confirmed: inspection stops with `blocked_reason` set (TRC-022C, TRC-023C).
 4. HEAD and branch (read-only, no config-driven execution).
 5. Audit of the local config and of per-worktree config. Blocked if the config
    defines filter drivers, a worktree redirection, an include directive, an
    attribute or exclude file, or enables `extensions.worktreeConfig` (per-worktree
-   config is not audited, so it is not trusted).
+   config is not audited, so it is not trusted). If the audit itself cannot be completed,
+   for example because a metadata directory cannot be listed, the configuration is
+   unaudited and `status` is not run (TRC-023C).
 6. `status`, with `core.fsmonitor=false`, `--no-optional-locks` and
    `--ignore-submodules=all`. Only reached if steps 1-5 pass.
 
@@ -77,7 +80,7 @@ _KEPT_GIT_VARIABLES = {"GIT_CEILING_DIRECTORIES"}
 
 
 class GitError(RuntimeError):
-    """A Git inspection command failed, timed out, or is not allowed."""
+    """A Git inspection command failed, timed out, or is not allowed, or a metadata location could not be read."""
 
 
 @dataclass
@@ -262,6 +265,28 @@ def _metadata_location(dotgit: Path) -> Path:
     raise GitError(".git is neither a directory nor a pointer file")
 
 
+def _access_failure(what: str, exc: OSError) -> GitError:
+    """A `GitError` for a filesystem access failure. Names what was being examined, not the path."""
+    return GitError(f"cannot examine {what}: {exc.strerror or type(exc).__name__}")
+
+
+def _present(path: Path, what: str, *, follow_symlinks: bool = False) -> bool:
+    """True when `path` exists. False only when it is absent; any other failure raises `GitError`.
+
+    `os.path.exists` and `os.path.lexists` return False for every OSError, so an unreadable location would be
+    read as "not there". For an audit that is the wrong answer: a check that could not be made is not a pass.
+    Only a missing path or a missing parent directory means absent.
+    """
+    probe = os.stat if follow_symlinks else os.lstat
+    try:
+        probe(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError as exc:
+        raise _access_failure(what, exc) from exc
+    return True
+
+
 def blocking_local_config(root: Path, git_dir: Path, common_dir: Path) -> list[str]:
     """Return reasons the repository's configuration makes `status` unsafe to run.
 
@@ -269,6 +294,10 @@ def blocking_local_config(root: Path, git_dir: Path, common_dir: Path) -> list[s
     include is itself reported rather than followed. Per-worktree config is
     blocked two ways: an enabled `extensions.worktreeConfig`, and the presence of
     any `config.worktree` file. Either alone is enough to skip `status`.
+
+    Raises `GitError` when the audit cannot be completed, including when a metadata location cannot be
+    listed or examined (permission denied and other `OSError`). Only `OSError` is converted, and only
+    around the filesystem calls below, so a programming error still propagates (TRC-023C).
     """
     text = _run_git(root, "local_config")
     reasons: set[str] = set()
@@ -286,9 +315,12 @@ def blocking_local_config(root: Path, git_dir: Path, common_dir: Path) -> list[s
     # Plain directory listing, not glob: brackets or stars in a real path must not hide a file.
     worktree_files = [git_dir / "config.worktree", common_dir / "config.worktree"]
     linked = common_dir / "worktrees"
-    if linked.is_dir():
-        worktree_files += [entry / "config.worktree" for entry in linked.iterdir() if entry.is_dir()]
-    if any(os.path.lexists(p) for p in worktree_files):
+    try:
+        if linked.is_dir():
+            worktree_files += [entry / "config.worktree" for entry in linked.iterdir() if entry.is_dir()]
+    except OSError as exc:
+        raise _access_failure("linked worktree metadata", exc) from exc
+    if any(_present(p, "per-worktree config location") for p in worktree_files):
         reasons.add("config.worktree present (per-worktree config is not audited)")
     return sorted(reasons)
 
@@ -370,7 +402,14 @@ def inspect_repository(project_root: Path, *, allow_external_git_metadata: bool 
                                     "approve it with --allow-external-git-metadata")
             return state
     alternates = common_dir / "objects" / "info" / "alternates"
-    if alternates.exists() and not allow_external_git_metadata:
+    try:
+        has_alternates = _present(alternates, "object alternates", follow_symlinks=True)
+    except GitError as exc:
+        # The location could not be examined, so the boundary cannot be confirmed (TRC-023C).
+        state.blocked_reason = (f"object alternates could not be examined ({exc}); "
+                                "no further repository inspection was run")
+        return state
+    if has_alternates and not allow_external_git_metadata:
         state.blocked_reason = ("object alternates may read objects from outside the project root; "
                                 "approve it with --allow-external-git-metadata")
         return state

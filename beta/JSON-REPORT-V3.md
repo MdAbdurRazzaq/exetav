@@ -19,7 +19,7 @@ inspected, and `false` then meant "clean". That was a defect. In version 3 the f
 |---|---|---|---|---|
 | Status successfully inspected, tree clean | `true` | `false` | `false` | `[]`, meaningful |
 | Status successfully inspected, tree dirty | `true` | `true` | `true` | the listed paths (at most 200; `changed_files_truncated` says when more exist) |
-| Status not inspected (blocked metadata, skipped config, failed command, root mismatch, not a repository) | `false` | `false` (wrongly implies clean) | `null` | `[]`, no evidentiary meaning |
+| Status not inspected (blocked metadata, skipped config, configuration audit that could not be completed, failed command, root mismatch, not a repository) | `false` | `false` (wrongly implies clean) | `null` | `[]`, no evidentiary meaning |
 | Input error (exit 2) | the `repository` object is `{}` | key absent | key absent | absent |
 
 Version 3 never reports `false` for an uninspected tree. `null` means "not established".
