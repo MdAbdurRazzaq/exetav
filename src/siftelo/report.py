@@ -8,18 +8,28 @@ authorises an action.
 from __future__ import annotations
 
 import json
+import os
 import string
 import unicodedata
 
 from .preflight import PreflightReport
 
 SCHEMA = "siftelo/preflight-report"
-SCHEMA_VERSION = 2
+# Version 3 (TRC-022B): `repository.dirty` is tri-state. Migration notes: beta/JSON-REPORT-V3.md.
+SCHEMA_VERSION = 3
 
 _DISCLAIMER = (
     "`no_contradiction_detected` means these checks found no contradiction. It is not verified "
     "readiness, and it authorises nothing. Pending or granted approvals, claims and evidence "
     "are reported for review only."
+)
+
+# Static notice printed in every Markdown report (not in the JSON). It states what the checks cover.
+_COVERAGE_LIMITS = (
+    "Only supported structured metadata and deterministic patterns are checked.",
+    "Unrecognized narrative claims may remain undetected.",
+    "Zero detected claims does not establish that no claims exist.",
+    "Test results and readiness are not certified.",
 )
 
 _NEXT_STEPS_BY_STATUS = {
@@ -108,6 +118,58 @@ def safe_text(value: object, *, code: bool = False) -> str:
     return "".join(out)
 
 
+def _root_differs(report: PreflightReport) -> bool:
+    """True when Git reported a repository root other than the project root (enclosing repository)."""
+    git_root = report.repository.get("root")
+    if not git_root or not report.project_root:
+        return False
+    return (os.path.normcase(os.path.normpath(str(git_root)))
+            != os.path.normcase(os.path.normpath(report.project_root)))
+
+
+def _not_inspected_reason(report: PreflightReport) -> tuple[str, str | None]:
+    """Explain why the working tree was not inspected.
+
+    Returns (explanation, note_to_hide). The explanation already carries `status_skip_reason`,
+    so the matching note is hidden to avoid saying the same thing twice.
+    """
+    repo = report.repository
+    blocked = repo.get("blocked_reason")
+    if blocked:
+        return str(blocked), None
+    if repo.get("is_repo") is False:
+        return "the project root is not an inspectable Git repository", None
+    if _root_differs(report):
+        return ("the project root is not the repository root, so Git's working tree belongs to an "
+                "enclosing repository"), None
+    skip = repo.get("status_skip_reason")
+    if skip:
+        return f"status skipped: {skip}", f"working-tree status not inspected: {skip}"
+    return "the status command failed or its output was refused; see the note below", None
+
+
+def _dirty_display(report: PreflightReport) -> tuple[str, str | None]:
+    """Return (value after 'Working tree dirty:', explanation line or None).
+
+    `no` needs every field to agree: status inspected, dirty exactly False, and an empty changed-file
+    list. Anything else that is not `yes` is `unknown`, so a missing, invalid or inconsistent record
+    cannot appear clean. The explanation line carries the reason, if one is known.
+    """
+    repo = report.repository
+    inspected = repo.get("status_inspected")
+    dirty = repo.get("dirty")
+    changed = repo.get("changed_files")
+    if inspected is True and dirty is True:
+        return "yes", None
+    if inspected is True and dirty is False and changed == []:
+        return "no", None
+    if inspected is False:
+        reason, _ = _not_inspected_reason(report)
+        return "unknown (not inspected)", f"Why not inspected: {reason}"
+    return ("unknown (state missing or inconsistent)",
+            "The recorded working-tree state is missing, invalid or inconsistent, so it is not treated as clean.")
+
+
 def to_dict(report: PreflightReport) -> dict:
     return {
         "schema": SCHEMA,
@@ -149,6 +211,10 @@ def to_markdown(report: PreflightReport) -> str:
     lines.append("")
     lines.append(_DISCLAIMER)
     lines.append("")
+    lines.append("Coverage notice:")
+    for item in _COVERAGE_LIMITS:
+        lines.append(f"- {item}")
+    lines.append("")
 
     if report.errors:
         lines.append("## Errors")
@@ -164,9 +230,19 @@ def to_markdown(report: PreflightReport) -> str:
     lines.append(f"- Git root: `{safe_text(repo.get('root') or 'n/a', code=True)}`")
     lines.append(f"- Branch: `{safe_text(repo.get('branch') or 'detached/unknown', code=True)}`")
     lines.append(f"- HEAD: `{safe_text(repo.get('head') or 'unknown', code=True)}`")
-    lines.append(f"- Working tree status inspected: {'yes' if repo.get('status_inspected') else 'no'}")
-    lines.append(f"- Working tree dirty: {'yes' if repo.get('dirty') else 'no'}")
-    for note in repo.get("notes", []):
+    inspected = repo.get("status_inspected")
+    inspected_token = "yes" if inspected is True else "no" if inspected is False else "unknown"
+    lines.append(f"- Working tree status inspected: {inspected_token}")
+    dirty_token, explanation = _dirty_display(report)
+    lines.append(f"- Working tree dirty: {dirty_token}")
+    if explanation:
+        lines.append(f"- {safe_text(explanation)}")
+    # A note already said in the explanation line is not repeated.
+    hidden_note = _not_inspected_reason(report)[1] if inspected is False else None
+    notes = repo.get("notes") or []
+    for note in [notes] if isinstance(notes, str) else notes:
+        if note == hidden_note:
+            continue
         lines.append(f"- Note: {safe_text(note)}")
     lines.append("")
 

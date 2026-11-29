@@ -154,6 +154,7 @@ def _check_repository(report: PreflightReport, root: Path, handoff: HandoffDocum
                       manifest: Manifest | None, findings: list[Finding],
                       allow_external_git_metadata: bool = False) -> None:
     repo = gitinspect.inspect_repository(root, allow_external_git_metadata=allow_external_git_metadata)
+    inspected = repo.status_inspected is True
     report.repository = {
         "is_repo": repo.is_repo,
         "root": repo.root,
@@ -162,11 +163,13 @@ def _check_repository(report: PreflightReport, root: Path, handoff: HandoffDocum
         "git_dir": repo.git_dir,
         "common_dir": repo.common_dir,
         "blocked_reason": repo.blocked_reason,
-        "status_inspected": repo.status_inspected,
+        "status_inspected": inspected,
         "status_skip_reason": repo.status_skip_reason,
-        "dirty": repo.dirty,
-        "changed_files": [{"status": c.status, "path": c.path} for c in repo.changed_files],
-        "changed_files_truncated": repo.changed_files_truncated,
+        # Tri-state (TRC-022B): true or false only after successful inspection, otherwise null.
+        "dirty": repo.dirty_value(),
+        # Listed only after successful inspection; an uninspected tree lists nothing.
+        "changed_files": [{"status": c.status, "path": c.path} for c in repo.changed_files] if inspected else [],
+        "changed_files_truncated": bool(repo.changed_files_truncated) and inspected,
         "notes": repo.notes,
     }
     if not repo.is_repo:

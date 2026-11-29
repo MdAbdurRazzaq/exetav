@@ -16,21 +16,55 @@ of the TRC-014 candidate; they were not produced in this workspace.
 
 Siftelo uses only the Python standard library. Nothing is downloaded at run time.
 
-## 2. Run without installing (source tree)
+## 2. Published wheel first (recommended)
 
-From the root of a copy of the source tree, in PowerShell:
+Use the wheel that the GitHub release publishes. Do not build your own copy unless no published wheel is
+available for your use (section 3). Every step below runs with no network access once the files are on disk.
+
+### 2.1 Get the release files
+
+From the GitHub release, download these files into one new folder, for example `C:\siftelo-download`:
+
+* `siftelo-0.1.0-py3-none-any.whl`, the wheel;
+* `siftelo-0.1.0.tar.gz`, the source distribution (optional, for the demonstration and for review);
+* `SHA256SUMS.txt`, the checksums for both files.
+
+### 2.2 Verify the checksums before installing
+
+Compute the hashes, then compare each one with its line in `SHA256SUMS.txt`:
 
 ```powershell
-$env:PYTHONPATH = "src"
-python -m siftelo --version
-python -m siftelo --project-root <path-to-repo> --handoff <handoff.md>
+cd C:\siftelo-download
+Get-FileHash -Algorithm SHA256 .\siftelo-0.1.0-py3-none-any.whl, .\siftelo-0.1.0.tar.gz
+Get-Content .\SHA256SUMS.txt
 ```
 
-`--project-root` must contain its own `.git` directory or pointer file. Siftelo does not search upward.
+The hash must match the line for that file exactly. If it does not match, do not install the file. Download it
+again from the release, and report the mismatch.
 
-## 3. Install from a wheel (offline)
+### 2.3 Install into a new isolated environment, offline
 
-Build the wheel from the source tree. The build below uses the `setuptools` already installed in the
+A new virtual environment keeps Siftelo out of the system-wide Python. `--no-index` and `--no-deps` stop pip from
+contacting any index and from installing anything else, because Siftelo has no dependencies:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install --no-index --no-deps .\siftelo-0.1.0-py3-none-any.whl
+```
+
+On Linux, use `python3 -m venv .venv` and `.venv/bin/python -m pip install --no-index --no-deps ./siftelo-0.1.0-py3-none-any.whl`.
+
+### 2.4 Check the installed command
+
+```powershell
+.venv\Scripts\siftelo.exe --version
+```
+
+Expected: `siftelo 0.1.0`, exit 0. Then continue with section 7.
+
+## 3. Build the wheel from source (only when no published wheel is available)
+
+Build the wheel from a source tree. The build below uses the `setuptools` already installed in the
 interpreter, so it needs no network access. Check that it is 84.1.0 or newer, the minimum in `pyproject.toml`:
 `python -c "import setuptools; print(setuptools.__version__)"`. The current release build uses `setuptools` 84.2.1.
 Earlier candidates were built with 80.9.0, which has known advisories, and are superseded.
@@ -39,15 +73,8 @@ Earlier candidates were built with 80.9.0, which has known advisories, and are s
 python -m pip wheel . --no-deps --no-build-isolation -w dist
 ```
 
-Install it into a new virtual environment, with no index:
-
-```powershell
-python -m venv .venv
-.venv\Scripts\python.exe -m pip install --no-index --no-deps dist\siftelo-0.1.0-py3-none-any.whl
-.venv\Scripts\siftelo.exe --version
-```
-
-Expected: `siftelo 0.1.0`, exit 0.
+Then install it into a new virtual environment, with no index, exactly as in section 2.3, using `dist\siftelo-0.1.0-py3-none-any.whl`.
+A wheel you built yourself has no published checksum to compare. Keep it separate from the published files.
 
 Building the wheel from the source tree writes `build/` and `src/siftelo.egg-info/` there. Build from a
 copy if you need the tree left clean.
@@ -61,15 +88,17 @@ The source distribution contains the same package, the tests, the synthetic exam
 documents. To use it, extract it into a new folder and build the wheel as in section 3. Do not
 install from an unpacked source folder into a system-wide Python.
 
-## 5. Check the files you received
+## 5. Run without installing (source tree)
 
-Compare each file with `SHA256SUMS.txt`, which the release provides next to the distributions:
+From the root of a copy of the source tree, in PowerShell:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 dist\siftelo-0.1.0-py3-none-any.whl
+$env:PYTHONPATH = "src"
+python -m siftelo --version
+python -m siftelo --project-root <path-to-repo> --handoff <handoff.md>
 ```
 
-The hash must match the line for that file exactly.
+`--project-root` must contain its own `.git` directory or pointer file. Siftelo does not search upward.
 
 ## 6. Verify the installed command
 
@@ -93,8 +122,10 @@ Or delete the virtual environment folder.
 
 | Symptom | What to do |
 |---|---|
+| A hash does not match `SHA256SUMS.txt` | Do not install that file. Download it again from the release. If it still does not match, report it. |
 | Exit 3, and the report says the project root has no `.git` of its own | The folder is not the root of a Git repository (Siftelo does not search upward). Point `--project-root` at the folder that holds `.git`. |
 | Exit 2 | The handoff or manifest could not be processed (the report's `## Errors` section says why), or the command line was wrong (the usage message goes to stderr). |
 | The report shows Git-related items as `unknown` | Git could not be run or its output was refused. Confirm that `git --version` works in the same terminal. |
-| `pip` tries to reach the network | You used `pip install .` or `pip wheel` without `--no-build-isolation`. Use the commands in section 3. |
+| The Repository section shows `Working tree dirty: unknown (not inspected)` | The working tree was not inspected, so the tool makes no claim about it. The `Why not inspected:` line gives the reason. `unknown` never means clean. |
+| `pip` tries to reach the network | You used `pip install .` or `pip wheel` without `--no-build-isolation`. Use the commands in sections 2.3 or 3. |
 | Exit 3 on the demonstration builds | Expected: the handoffs list pending approvals and unverified claims. Exit 3 is not a failure. |

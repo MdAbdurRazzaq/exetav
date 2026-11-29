@@ -93,12 +93,19 @@ class RepoState:
     git_dir: str | None = None
     common_dir: str | None = None
     blocked_reason: str | None = None  # boundary violation: nothing beyond discovery was run
+    # Tri-state working-tree status (TRC-022B). `status_inspected` is authoritative. `dirty` is set
+    # only after a successful status run and stays None otherwise. An empty `changed_files` list is
+    # never evidence of a clean tree: it has meaning only after successful inspection.
     status_inspected: bool = False
     status_skip_reason: str | None = None
-    dirty: bool = False
+    dirty: bool | None = None
     changed_files: list[ChangedFile] = field(default_factory=list)
     changed_files_truncated: bool = False
     notes: list[str] = field(default_factory=list)
+
+    def dirty_value(self) -> bool | None:
+        """The value reported for `dirty`: True or False after inspection, None when not inspected."""
+        return bool(self.dirty) if self.status_inspected else None
 
 
 def safe_environment(ceiling: str | None = None, base: dict[str, str] | None = None) -> dict[str, str]:

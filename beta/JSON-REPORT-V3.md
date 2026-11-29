@@ -1,0 +1,139 @@
+# JSON report: schema version 3 (migration from version 2)
+
+This note applies to `siftelo --format json`. It covers the one field whose meaning changed in
+`schema_version` 3, and shows how a consumer can support both versions.
+
+## What did not change
+
+* The schema identifier stays `"schema": "siftelo/preflight-report"`.
+* The manifest schema stays at `schema_version` 1.
+* Finding categories, statuses, readiness values and exit codes are unchanged.
+* No new JSON field was added. The Markdown coverage notice is not in the JSON.
+
+## What changed
+
+Only `repository.dirty` changed. In version 2 it was a boolean even when the working tree was not
+inspected, and `false` then meant "clean". That was a defect. In version 3 the field is tri-state.
+
+| Situation | `repository.status_inspected` | `repository.dirty`, version 2 | `repository.dirty`, version 3 | `repository.changed_files` |
+|---|---|---|---|---|
+| Status successfully inspected, tree clean | `true` | `false` | `false` | `[]`, meaningful |
+| Status successfully inspected, tree dirty | `true` | `true` | `true` | the listed paths (at most 200; `changed_files_truncated` says when more exist) |
+| Status not inspected (blocked metadata, skipped config, failed command, root mismatch, not a repository) | `false` | `false` (wrongly implies clean) | `null` | `[]`, no evidentiary meaning |
+| Input error (exit 2) | the `repository` object is `{}` | key absent | key absent | absent |
+
+Version 3 never reports `false` for an uninspected tree. `null` means "not established".
+
+## Rules for every consumer
+
+1. Read `schema_version` first. Accept `2` and `3`. Reject any other value.
+2. Use explicit identity checks: `is True`, `is False`, `is None`. Do not test truthiness. `None`,
+   `False` and `[]` are all falsy, and a falsy value is not a clean result.
+3. An empty `changed_files` list is evidence of a clean tree only after successful inspection, that is
+   when `status_inspected is True` and `dirty is False`. Never infer cleanliness from the list alone.
+4. The `repository` object can be `{}` (exit 2 input errors), or a key can be absent. Treat either as unknown.
+
+## Example: one function for both versions
+
+```python
+import json
+
+SUPPORTED_SCHEMA_VERSIONS = (2, 3)
+
+
+def working_tree_state(report: dict) -> str:
+    """Return "clean", "dirty" or "unknown". Uses explicit identity checks only."""
+    version = report.get("schema_version")
+    if version not in SUPPORTED_SCHEMA_VERSIONS:  # `True` is not 2 or 3 under `in`, so it is rejected
+        raise ValueError(f"unsupported schema_version: {version!r}")
+
+    repo = report.get("repository")
+    if not isinstance(repo, dict):
+        return "unknown"  # input-error report: nothing was inspected
+
+    if repo.get("status_inspected") is not True:
+        # Version 2 reports dirty=false here, which is NOT a clean result.
+        # Version 3 reports dirty=null. Both map to "unknown".
+        return "unknown"
+
+    dirty = repo.get("dirty")
+    if dirty is True:
+        return "dirty"
+    if dirty is False:
+        return "clean"
+    return "unknown"  # missing or invalid value: never clean
+
+
+if __name__ == "__main__":
+    text = open("report.json", encoding="utf-8").read()
+    print(working_tree_state(json.loads(text)))
+```
+
+### What a version 2 consumer must change
+
+A consumer that reads only `dirty` treats a version 2 uninspected tree as clean. For example, this
+logic is wrong for version 2 and must not be kept:
+
+```python
+# WRONG for schema_version 2: an uninspected tree also has dirty == false here.
+clean = report["repository"]["dirty"] is False
+```
+
+Check `status_inspected is True` first, as in the function above.
+
+## Example output
+
+Abridged from the synthetic examples. Values such as paths and HEAD vary by machine.
+
+Inspected, clean tree (version 3):
+
+```json
+"repository": {
+  "branch": "main",
+  "changed_files": [],
+  "changed_files_truncated": false,
+  "dirty": false,
+  "status_inspected": true,
+  "status_skip_reason": null
+},
+"schema_version": 3
+```
+
+Uninspected tree, approval not given (version 3):
+
+```json
+"repository": {
+  "blocked_reason": "Git metadata lies outside the project root (...); approve it with --allow-external-git-metadata",
+  "changed_files": [],
+  "changed_files_truncated": false,
+  "dirty": null,
+  "status_inspected": false,
+  "status_skip_reason": null
+},
+"schema_version": 3
+```
+
+The same uninspected tree in version 2 (what release 0.1.0 emitted). Do not read `dirty` as clean here:
+
+```json
+"repository": {
+  "changed_files": [],
+  "dirty": false,
+  "status_inspected": false
+},
+"schema_version": 2
+```
+
+## Markdown
+
+The Markdown report has no schema version. Its equivalent line is:
+
+* `- Working tree dirty: yes` or `- Working tree dirty: no` after successful inspection.
+* `- Working tree dirty: unknown (not inspected)` otherwise, followed by a `Why not inspected:` line that
+  gives the reason. A missing, invalid or inconsistent record is shown as
+  `unknown (state missing or inconsistent)`. It is never shown as `no`.
+
+## Support statement
+
+Version 2 remains readable for the 0.1.0 release. Consumers that match the `schema` string should keep
+doing so. Migrate to version 3 by applying the rules above, not by changing the schema check.

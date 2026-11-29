@@ -3,8 +3,25 @@
 This walk-through uses two synthetic repositories that `examples/build_demo.py` creates. It touches no real
 project and needs no network access. It takes about a minute.
 
-Run it from the source tree (or the source distribution), in PowerShell. Install first if you want the
-`siftelo` command; otherwise use `python -m siftelo` with `PYTHONPATH` set as shown.
+## 0. Install the published wheel first
+
+Install the published wheel as described in `beta/INSTALLATION.md`, section 2: check its SHA-256 against
+`SHA256SUMS.txt`, then install it into a new virtual environment with `--no-index --no-deps`. The commands below
+then use the installed `siftelo.exe`.
+
+The demonstration builder is not in the wheel. It is in the source distribution, `siftelo-0.1.0.tar.gz`. Check that
+archive against `SHA256SUMS.txt` too, and extract it into a new folder, for example `C:\siftelo-src`.
+The commands below assume that the current folder is the extracted `siftelo-0.1.0` folder and that `.venv` was
+created inside it, in PowerShell:
+
+```powershell
+cd C:\siftelo-src\siftelo-0.1.0
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install --no-index --no-deps C:\siftelo-download\siftelo-0.1.0-py3-none-any.whl
+```
+
+If you have no published wheel and are working from a source tree instead, follow `beta/INSTALLATION.md`, section 5,
+and replace `.venv\Scripts\siftelo.exe` below with `python -m siftelo` after `$env:PYTHONPATH = "src"`.
 
 ## 1. Build the correct demonstration
 
@@ -21,9 +38,8 @@ It prints the paths of two new Git repositories, `interrupted-work` and `axe-cor
 ## 2. Run the preflight on the correct build
 
 ```powershell
-$env:PYTHONPATH = "src"
-python -m siftelo --project-root C:\siftelo-demo\interrupted-work --handoff handoff.md --manifest manifest.json
-python -m siftelo --project-root C:\siftelo-demo\axe-core-synthetic --handoff handoff.md --manifest manifest.json
+.venv\Scripts\siftelo.exe --project-root C:\siftelo-demo\interrupted-work --handoff handoff.md --manifest manifest.json
+.venv\Scripts\siftelo.exe --project-root C:\siftelo-demo\axe-core-synthetic --handoff handoff.md --manifest manifest.json
 ```
 
 Each run prints a Markdown report to the screen and exits with code **3** (`review_required`). The handoffs
@@ -34,7 +50,7 @@ Exit 3 is not a pass. It means "a person should review these items". It is not v
 To keep a copy of a report, redirect stdout:
 
 ```powershell
-python -m siftelo --project-root C:\siftelo-demo\axe-core-synthetic --handoff handoff.md --manifest manifest.json --format json > report.json
+.venv\Scripts\siftelo.exe --project-root C:\siftelo-demo\axe-core-synthetic --handoff handoff.md --manifest manifest.json --format json > report.json
 ```
 
 ## 3. Build the stale variant and see a contradiction
@@ -43,8 +59,8 @@ The stale build moves HEAD after recording it and edits one evidence file. Build
 
 ```powershell
 python examples\build_demo.py C:\siftelo-demo-stale --stale
-python -m siftelo --project-root C:\siftelo-demo-stale\axe-core-synthetic --handoff handoff.md --manifest manifest.json
-python -m siftelo --project-root C:\siftelo-demo-stale\interrupted-work --handoff handoff.md --manifest manifest.json
+.venv\Scripts\siftelo.exe --project-root C:\siftelo-demo-stale\axe-core-synthetic --handoff handoff.md --manifest manifest.json
+.venv\Scripts\siftelo.exe --project-root C:\siftelo-demo-stale\interrupted-work --handoff handoff.md --manifest manifest.json
 ```
 
 Both runs exit with code **1** (`contradiction_found`). Each report marks two things as `stale`: the HEAD
@@ -53,12 +69,57 @@ content changed). Each stale item names the value it expected and the value it f
 
 ## 4. Read the report
 
-Look for four things:
+Look for these things:
 
 1. The `Readiness` section: `Verified readiness: no` and `Authorises actions: no`. These values are fixed in this release.
+   The `Coverage notice` below it lists what the checks do not cover.
 2. The `Findings`: each has a status (see `README.md`, "Statuses").
 3. The exit code: the table in `README.md` says what each code means.
 4. Siftelo writes nothing. The report is printed to the screen only, and the demonstration files are unchanged.
+
+### 4.1 Working tree: yes, no or unknown
+
+The `Repository` section has one line for the working tree:
+
+* `- Working tree dirty: yes` means the status was inspected and uncommitted or untracked changes exist.
+* `- Working tree dirty: no` means the status was inspected and the tree is clean.
+* `- Working tree dirty: unknown (not inspected)` means the status was not inspected. A `Why not inspected:` line
+  gives the reason, for example blocked Git metadata, a repository configuration that is not audited, a root
+  mismatch, or a failed status command.
+
+`unknown` never means clean. An empty list of changed files means nothing when the status was not inspected.
+In JSON, the same fact is `repository.dirty` being `null`, with `status_inspected` false. The migration notes are
+in `beta/JSON-REPORT-V3.md`.
+
+### 4.2 HEAD, Commit and SHA lines are current revision assertions
+
+A `HEAD:`, `Commit:` or `SHA:` line in the handoff (the three keys mean the same thing here) is a claim that the
+revision named is the current one. It is not a history record. Siftelo compares it with the repository's current
+HEAD: a match gives `verified_metadata`, and a different HEAD gives `stale`. Siftelo does not parse historical
+commits, so a handoff cannot show that an earlier revision was the right one.
+
+Only hexadecimal strings of 7 to 40 characters are accepted. Any other value is reported as an `unknown` warning.
+
+### 4.3 First value and conflicting values
+
+The first `Branch:` line and the first valid `HEAD:`/`Commit:`/`SHA:` line are the values compared.
+A later line with a different value is not compared. It produces an `unknown` finding that names the conflicting
+value. Which of two conflicting lines counts as "first" depends on their order in the file. That order dependence
+is a known limitation; it is recorded for a separate investigation and is not fixed in this release.
+
+### 4.4 Escaping in the Markdown report
+
+Markdown output is made safe for one line of text. Line breaks and control characters appear as visible escapes
+such as `\n` or `\x1b`. Backticks appear as `\x60`. In ordinary text, square and angle brackets appear as `\x5b`,
+`\x5d`, `\x3c` and `\x3e`, so untrusted text cannot start a link or an HTML element.
+
+A backslash is shown as `\x5c` when it would otherwise combine with the next character into one of those escapes.
+For example, a Windows path containing `\t` appears with `\x5ct`. This is a display convention, not a change to the
+path.
+
+For an exact path or a value you will reuse, do not copy it from the Markdown. Use the JSON report instead
+(`--format json`), parse it, and read the decoded string values, for example `repository.root`, `project_root`
+and `findings[].message`.
 
 ## 5. Clean up
 

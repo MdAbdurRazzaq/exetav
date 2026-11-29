@@ -117,7 +117,7 @@ used the name agent-project-navigator). The rename is listed below. No verificat
 | console command `tracecue` | `siftelo` (no alias kept) |
 | import path `tracecue` | `siftelo` |
 | distribution name `tracecue` | `siftelo` |
-| JSON `schema` `tracecue/preflight-report` | `siftelo/preflight-report` (same `schema_version` 2) |
+| JSON `schema` `tracecue/preflight-report` | `siftelo/preflight-report` (`schema_version` 2 in 0.1.0; 3 in the next release, see `beta/JSON-REPORT-V3.md`) |
 | Markdown title `# TraceCue Handoff Preflight` | `# Siftelo Handoff Preflight` |
 
 Consumers that match the JSON `schema` string or the module, command or distribution name must
@@ -171,7 +171,7 @@ Standard `unittest`, using temporary synthetic Git repositories:
 python -m unittest discover -s tests
 ```
 
-The suite contains 227 tests. On Linux one of them is skipped, because it is Windows-specific (see
+The suite contains 271 tests. On Linux one of them is skipped, because it is Windows-specific (see
 "Tested and untested").
 
 ## Licence and copyright
