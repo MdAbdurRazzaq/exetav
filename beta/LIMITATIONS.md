@@ -40,6 +40,13 @@ Claims here reflect what was tested. Anything not listed as tested is untested.
   on its own, in any order (TRC-023C), exactly and case-sensitively. Two different values cannot both match, so a
   conflict is a contradiction (exit 1) when the branch can be read. This changes the exit code for a handoff that
   repeats `Branch:` with different values: before TRC-023C it depended on which line came first.
+- **Metadata notation is fixed and small (TRC-024A).** `Branch:`, `HEAD:`, `Commit:` and `SHA:` are read as plain
+  text, with quoted values, with single-backtick inline-code values, with a bold key (`**Branch:**`, `**Branch**:`,
+  and the `__` forms) and after list or blockquote markers. Every recognised line is checked, so a contradiction in
+  any of these spellings is found. A recognised key with an empty, unterminated, double-backtick or non-hex value, or a
+  line that starts with a key in unsupported emphasis (`**Branch: main**`, `*Branch:* main`), is reported as an
+  `unknown` warning rather than ignored. Other Markdown (tables, HTML, links, double-backtick code, text in the
+  middle of a sentence) is not interpreted, and a value is read from the first token on the line only.
 - **Submodules are not inspected.**
 - **Alternates are always treated as external metadata.** Some forks and `--reference` clones need approval.
 - **Heuristic prose parsing.** Test-success claims are detected by pattern. A real claim phrased unusually is

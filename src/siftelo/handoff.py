@@ -4,13 +4,35 @@ The parser extracts only *explicit* markers. It never infers test outcomes
 from prose. Recognised markers:
 
 * Metadata lines (case-insensitive), e.g. ``Branch: main`` / ``HEAD: 3f2a...``
-  or ``Commit: 3f2a...``. Only hex strings of 7-40 characters are accepted.
+  or ``Commit: 3f2a...``. Only hex strings of 7-40 characters are accepted as revisions.
   ``HEAD:``, ``Commit:`` and ``SHA:`` are current-revision assertions. Every one is
   recorded in ``HandoffDocument.revisions`` and checked on its own; none is dropped
   because another came first (TRC-022E). Every ``Branch:`` line is likewise recorded in
   ``HandoffDocument.branches`` and each distinct value is checked on its own (TRC-023C).
   Other wording, such as ``Previous HEAD:`` or a SHA in narrative, is not an assertion
   and is never inferred to be one.
+
+  The exact grammar of a metadata line (TRC-024A) is, from the start of the line::
+
+      line     = { ">" [space] }  [ bullet ]  key-part  value  [ anything ]
+      bullet   = ( "-" | "+" | digits ( "." | ")" ) ) { space | tab }  |  "*" ( space | tab )+
+      key-part = key ":"  |  "**" key ":" "**"  |  "**" key "**" ":"      ("__" may replace "**")
+      key      = Branch | HEAD | Commit | SHA                              (any letter case)
+      value    = plain | "'" plain "'" | '"' plain '"' | "`" code "`"
+
+  where ``plain`` is the first run of characters up to a space or backtick (surrounding quotes
+  are removed) and ``code`` is the text of one single-backtick inline-code span (spaces around
+  it are removed). Anything after the value, such as ``(current)``, is not read. Nothing else
+  is a metadata line: not a key in the middle of a sentence, not ``Previous HEAD:``, not a
+  key in a fenced or indented code block. This is not a Markdown parser; italic, bold around
+  the whole line, or double-backtick code are not understood.
+
+  A line that this grammar recognises is never dropped silently. A recognised key whose value
+  is empty, whose backtick span is unterminated or opened with two backticks, or (for a
+  revision) is not hex, produces one warning, which preflight reports as ``unknown`` (exit 3
+  unless something is contradicted). A line that begins with a key wrapped in emphasis the
+  grammar does not read, such as ``**Branch: main**`` or ``*Branch:* main``, produces one
+  warning that it was not read, instead of vanishing.
 * Relative Markdown links ``[label](relative/path)`` and backticked paths in
   an ``## Evidence`` section. Absolute URLs and anchors are ignored.
 * Lines starting with ``Pending approval:`` are recorded as pending approvals.
@@ -53,8 +75,19 @@ _CONTAINER = r"^[ \t]*(?:>[ \t]*)*"
 # An optional list marker and, for blockers, an optional task checkbox after it.
 _BLOCKER_ITEM = r"(?:(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[(?P<box>[ xX])\][ \t]+)?)?"
 _APPROVAL_ITEM = r"(?:(?:[-*+]|\d{1,9}[.)])\s*(?:\[(?P<box>[ xX])\]\s+)?)?"
-_META_RE = re.compile(_CONTAINER + r"(?:(?:[-*+]|\d{1,9}[.)])\s*)?(?P<key>branch|head|commit|sha)\s*:\s*"
-                      r"(?P<value>[^\s`]+)", re.I)
+# `*` needs a gap after it: `*Branch:* x` is emphasis, not a bullet. `-`, `+` and numbers keep the lenient reading
+# of earlier releases, so `-Branch: x` is still read.
+_LIST_MARK = r"(?:(?:[-+]|\d{1,9}[.)])[ \t]*|\*[ \t]+)?"
+# A metadata line: key (optionally bold, with the colon inside or outside the emphasis), then the rest of the
+# line, which `_metadata_value` reads. `(?![*_])` keeps `***Branch:*** x` (bold italic) from being read as the
+# value `*`; it falls through to `_META_NEAR_RE` and is named in a warning instead.
+_META_RE = re.compile(_CONTAINER + _LIST_MARK + r"(?P<bold>\*\*|__)?(?P<key>branch|head|commit|sha)"
+                      r"(?(bold)(?:\s*:\s*(?P=bold)|(?P=bold)\s*:)|\s*:)(?![*_])(?P<rest>.*)", re.I)
+# A line that opens with a key wrapped in some emphasis, whether or not `_META_RE` reads it. Used only to name
+# a line that `_META_RE` does not read, so it never vanishes without a trace.
+_META_NEAR_RE = re.compile(_CONTAINER + _LIST_MARK + r"[*_`~'\"]*(?:branch|head|commit|sha)[*_`~'\"]*\s*:", re.I)
+_CODE_VALUE_RE = re.compile(r"`(?!`)(?P<code>[^`]*)`")
+_PLAIN_VALUE_RE = re.compile(r"[^\s`]+")
 _SHA_RE = re.compile(r"^[0-9a-f]{7,40}$", re.I)
 _LINK_RE = re.compile(r"\[(?P<label>[^\]]*)\]\((?P<target>[^)\s]+)\)")
 _CODE_PATH_RE = re.compile(r"`(?P<path>[^`\s]+)`")
@@ -341,7 +374,7 @@ def _scan_blocks(lines: list[str]) -> tuple[list[str], int | None]:
 
 def _would_extract(raw: str) -> bool:
     """True when a line would have produced a finding if it had been read as text."""
-    return bool(_META_RE.match(raw) or _APPROVAL_RE.match(raw) or _BLOCKER_RE.match(raw)
+    return bool(_META_RE.match(raw) or _META_NEAR_RE.match(raw) or _APPROVAL_RE.match(raw) or _BLOCKER_RE.match(raw)
                 or _TEST_CLAIM_RE.search(raw) or _LINK_RE.search(raw))
 
 
@@ -350,6 +383,25 @@ def _split_lines(text: str) -> list[str]:
     if lines and lines[-1] == "":
         lines.pop()
     return lines
+
+
+def _metadata_value(rest: str) -> tuple[str, str | None]:
+    """Read the value that follows a metadata key. Returns (value, problem).
+
+    `problem` is None for a usable value, "empty" when there is nothing to compare (including quotes around
+    nothing) and "malformed" for a backtick that does not open a closed single-backtick span.
+    """
+    rest = rest.lstrip()
+    if rest.startswith("`"):
+        code = _CODE_VALUE_RE.match(rest)
+        if code is None:
+            return "", "malformed"
+        value = code.group("code").strip(" \t")
+    else:
+        plain = _PLAIN_VALUE_RE.match(rest)
+        value = plain.group(0) if plain else ""
+    value = value.strip("'\"")
+    return value, (None if value else "empty")
 
 
 def _box_checked(match: re.Match) -> bool:
@@ -411,25 +463,29 @@ def parse_handoff(text: str, path_label: str) -> HandoffDocument:
         meta = _META_RE.match(raw)
         if meta:
             key = meta.group("key").lower()
-            value = meta.group("value").strip("`'\"")
+            value, problem = _metadata_value(meta.group("rest"))
             doc.metadata_lines.append(lineno)
-            if key == "branch":
-                if not value:
-                    # Quotes around nothing: there is no branch to compare, so it is not an assertion.
-                    doc.warnings.append(f"line {lineno}: branch value is empty")
-                else:
-                    doc.branches.append(BranchAssertion(value=value, line=lineno))
-                    if doc.branch is None:
-                        doc.branch = value
-                        doc.branch_line = lineno
+            if problem == "malformed":
+                doc.warnings.append(f"line {lineno}: {key} value is malformed: a backtick does not open a "
+                                    "closed single-backtick span")
+            elif problem == "empty":
+                # Nothing to compare, so it is not an assertion; it is named rather than dropped.
+                doc.warnings.append(f"line {lineno}: {key} value is empty")
+            elif key == "branch":
+                doc.branches.append(BranchAssertion(value=value, line=lineno))
+                if doc.branch is None:
+                    doc.branch = value
+                    doc.branch_line = lineno
+            elif not _SHA_RE.match(value):
+                doc.warnings.append(f"line {lineno}: {key} value is not a hex revision: {value!r}")
             else:
-                if not _SHA_RE.match(value):
-                    doc.warnings.append(f"line {lineno}: {key} value is not a hex revision: {value!r}")
-                else:
-                    doc.revisions.append(RevisionAssertion(key=key, value=value.lower(), line=lineno))
-                    if doc.head is None:
-                        doc.head = value.lower()
-                        doc.head_line = lineno
+                doc.revisions.append(RevisionAssertion(key=key, value=value.lower(), line=lineno))
+                if doc.head is None:
+                    doc.head = value.lower()
+                    doc.head_line = lineno
+        elif _META_NEAR_RE.match(raw):
+            doc.warnings.append(f"line {lineno}: a Branch, HEAD, Commit or SHA key with emphasis that is not "
+                                "read; write it as 'Key: value', '**Key:** value' or 'Key: `value`'")
 
         approval = _APPROVAL_RE.match(raw)
         if approval:

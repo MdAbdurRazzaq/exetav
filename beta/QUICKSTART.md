@@ -119,6 +119,34 @@ revision, write it in prose or in a code block, and do not use `HEAD:`, `Commit:
 `- Commit: <old sha>` is treated as a claim about the current revision and is reported as `stale`.
 Siftelo has no syntax for "historical revision" and does not add one in this release.
 
+### 4.2a Supported notation for `Branch:`, `HEAD:`, `Commit:` and `SHA:` (decorated metadata)
+
+The four keys are read in plain text and in the common Markdown spellings below. The same rules apply to all four
+keys and to every line, so a decorated line is never ignored while a plain one is checked. The key is not
+case-sensitive.
+
+| spelling | example |
+|---|---|
+| plain | `Branch: main` |
+| quoted value | `Branch: 'main'` or `Branch: "main"` |
+| inline-code value (one backtick each side) | ``Branch: `main` `` |
+| bold key, colon inside or outside the bold | `**Branch:** main` or `**Branch**: main` (`__` works like `**`) |
+| bold key and inline-code value | ``**HEAD:** `3f2a9c1` `` |
+| after a list marker or blockquote markers | `- **Branch:** main`, `1. HEAD: 3f2a9c1`, `> **Commit:** 3f2a9c1` |
+
+Only the first value on the line is read, so `Branch: main (current)` gives `main`. A branch value in inline code
+is compared exactly as written, apart from spaces just inside the backticks.
+
+**Nothing that is recognised is dropped.** A key with an empty value (`Branch:`, ``HEAD: ` ` ``), an unterminated
+or double-backtick value (``Branch: `main``, ``Branch: ``main`` ``) or a revision that is not 7 to 40 hex digits
+gives one `unknown` warning on the handoff (exit code 3 unless something is contradicted). A line that starts with
+a key wrapped in emphasis the notation does not read, such as `**Branch: main**`, `*Branch:* main` or `_HEAD:_ abc1234`,
+also gives one `unknown` warning that it was not read. Rewrite those lines in one of the spellings above.
+
+**Not read, and not warned about:** a key in the middle of a sentence ("the **Branch:** `x` was deleted"),
+`Previous HEAD:`, other keys such as `Branch name:`, and anything inside a fenced or indented code block. This is
+not a general Markdown parser. The exact grammar is in the module docstring of `siftelo/handoff.py`.
+
 ### 4.3 Conflicting values
 
 If the handoff's revision lines cannot all name the same commit, an `unknown` warning on the handoff says so and
