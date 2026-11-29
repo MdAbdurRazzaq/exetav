@@ -220,13 +220,18 @@ def _check_repository(report: PreflightReport, root: Path, handoff: HandoffDocum
                                     f"{source} expects {expected[:12]} but HEAD is {repo.head[:12]}",
                                     evidence, "Re-read the handoff against the current HEAD before continuing."))
 
-    # Each explicit source is checked independently against the repository, as HEAD is above.
-    # A conflicting handoff branch is therefore reported, never silently ignored.
+    # Each explicit source is checked independently against the repository, as HEAD is above. Every distinct
+    # handoff `Branch:` value is checked on its own, so the result cannot depend on which line comes first
+    # (TRC-023C). A conflicting value is therefore reported, never silently ignored. A value repeated on
+    # several lines is one finding, cited at its first line.
     branch_sources: list[tuple[str, str, str]] = []
     if manifest and manifest.expected_branch:
         branch_sources.append(("manifest", manifest.expected_branch, "manifest:repository.expected_branch"))
-    if handoff.branch and handoff.branch_line:
-        branch_sources.append(("handoff", handoff.branch, f"handoff:{handoff.branch_line}"))
+    seen_branches: set[str] = set()
+    for assertion in handoff.branches:
+        if assertion.value not in seen_branches:
+            seen_branches.add(assertion.value)
+            branch_sources.append(("handoff", assertion.value, f"handoff:{assertion.line}"))
     if not branch_sources:
         findings.append(Finding("unknown", "repository", "branch", "no expected branch recorded",
                                 "handoff", "Add a 'Branch: <name>' line or a manifest expected_branch."))

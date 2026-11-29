@@ -127,9 +127,15 @@ one of the conflicting values can match HEAD, so the others are `stale` and the 
 (exit code 1). When Git cannot be inspected (blocked metadata, not a repository, no commits), no value is compared
 and the warning alone gives exit code 3. The manifest's `expected_head` is checked independently of the handoff.
 
-`Branch:` is different and unchanged in this release: the first `Branch:` line is the value compared, and a later
-line with a different value produces an `unknown` finding but is not compared. Which of two conflicting `Branch:`
-lines counts as "first" therefore depends on their order. This is a known limitation (see `LIMITATIONS.md`).
+`Branch:` lines follow the same rule (TRC-023C). **Every distinct `Branch:` value is compared with the actual
+branch, each on its own.** The comparison is exact and case-sensitive, as Git branch names are, and a value repeated
+on several lines is one finding. A repository has only one current branch, so two different `Branch:` values
+cannot both be true: the one that does not match is `stale` (exit code 1) and an `unknown` warning on the handoff
+names the conflict. The order of the lines does not change the result. Before this change only the first
+`Branch:` line was compared, so `Branch: main` followed by `Branch: other` exited 3 while the reverse order exited 1;
+both now exit 1. If the branch cannot be read (a detached HEAD) each distinct value is `unknown`, and when Git cannot
+be inspected (blocked metadata, not a repository) no branch is compared and the warning alone gives exit code 3.
+The manifest's `expected_branch` is checked independently of the handoff.
 
 ### 4.4 Escaping in the Markdown report
 

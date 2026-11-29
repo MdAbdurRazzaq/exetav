@@ -7,8 +7,10 @@ from prose. Recognised markers:
   or ``Commit: 3f2a...``. Only hex strings of 7-40 characters are accepted.
   ``HEAD:``, ``Commit:`` and ``SHA:`` are current-revision assertions. Every one is
   recorded in ``HandoffDocument.revisions`` and checked on its own; none is dropped
-  because another came first (TRC-022E). Other wording, such as ``Previous HEAD:`` or
-  a SHA in narrative, is not an assertion and is never inferred to be one.
+  because another came first (TRC-022E). Every ``Branch:`` line is likewise recorded in
+  ``HandoffDocument.branches`` and each distinct value is checked on its own (TRC-023C).
+  Other wording, such as ``Previous HEAD:`` or a SHA in narrative, is not an assertion
+  and is never inferred to be one.
 * Relative Markdown links ``[label](relative/path)`` and backticked paths in
   an ``## Evidence`` section. Absolute URLs and anchors are ignored.
 * Lines starting with ``Pending approval:`` are recorded as pending approvals.
@@ -131,10 +133,19 @@ class RevisionAssertion:
 
 
 @dataclass
+class BranchAssertion:
+    """One explicit `Branch:` assertion. The value is compared exactly: Git branch names are case-sensitive."""
+
+    value: str
+    line: int
+
+
+@dataclass
 class HandoffDocument:
     path_label: str
-    branch: str | None = None
-    branch_line: int | None = None  # line of the first accepted Branch: value
+    branch: str | None = None  # first accepted Branch: value; informational, preflight uses `branches`
+    branch_line: int | None = None  # line of that first value
+    branches: list[BranchAssertion] = field(default_factory=list)  # every Branch: assertion, file order
     head: str | None = None  # first accepted revision value; informational, preflight uses `revisions`
     head_line: int | None = None  # line of that first value
     revisions: list[RevisionAssertion] = field(default_factory=list)  # every valid assertion, file order
@@ -364,6 +375,23 @@ def _revision_conflict(revisions: list[RevisionAssertion]) -> str | None:
             "each is checked against the repository on its own")
 
 
+def _branch_conflict(branches: list[BranchAssertion]) -> str | None:
+    """One warning when the assertions name more than one branch, or None.
+
+    A repository has one current branch, so two different values cannot both be true (an exact string
+    comparison, as in the check against the repository). Like `_revision_conflict`, the text depends only on
+    the set of values and lines, never on their order in the file.
+    """
+    values = sorted({b.value for b in branches})
+    if len(values) < 2:
+        return None
+    lines = sorted({b.line for b in branches})
+    shown = ", ".join(repr(v) for v in values[:5]) + (f" and {len(values) - 5} more" if len(values) > 5 else "")
+    where = ", ".join(str(n) for n in lines[:8]) + (", ..." if len(lines) > 8 else "")
+    return (f"lines {where}: conflicting branch assertions ({shown}); "
+            "each is checked against the repository on its own")
+
+
 def parse_handoff(text: str, path_label: str) -> HandoffDocument:
     doc = HandoffDocument(path_label=path_label)
     in_evidence = False
@@ -386,11 +414,14 @@ def parse_handoff(text: str, path_label: str) -> HandoffDocument:
             value = meta.group("value").strip("`'\"")
             doc.metadata_lines.append(lineno)
             if key == "branch":
-                if doc.branch is None:
-                    doc.branch = value
-                    doc.branch_line = lineno
-                elif doc.branch != value:
-                    doc.warnings.append(f"line {lineno}: conflicting branch value {value!r}")
+                if not value:
+                    # Quotes around nothing: there is no branch to compare, so it is not an assertion.
+                    doc.warnings.append(f"line {lineno}: branch value is empty")
+                else:
+                    doc.branches.append(BranchAssertion(value=value, line=lineno))
+                    if doc.branch is None:
+                        doc.branch = value
+                        doc.branch_line = lineno
             else:
                 if not _SHA_RE.match(value):
                     doc.warnings.append(f"line {lineno}: {key} value is not a hex revision: {value!r}")
@@ -442,9 +473,9 @@ def parse_handoff(text: str, path_label: str) -> HandoffDocument:
             doc.references = doc.references[:MAX_REFERENCES]
             break
 
-    conflict = _revision_conflict(doc.revisions)
-    if conflict:
-        doc.warnings.append(conflict)
+    for conflict in (_revision_conflict(doc.revisions), _branch_conflict(doc.branches)):
+        if conflict:
+            doc.warnings.append(conflict)
 
     if unclosed_line is not None:
         hidden = [n for n in range(unclosed_line + 1, len(lines) + 1) if _would_extract(lines[n - 1])]

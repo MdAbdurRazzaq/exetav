@@ -26,8 +26,10 @@ Claims here reflect what was tested. Anything not listed as tested is untested.
 - **Revision lines are always current-state claims.** Every `HEAD:`, `Commit:` and `SHA:` line is checked against
   the current HEAD on its own, in any order (TRC-022E). There is no syntax for a historical revision, and none is
   inferred from narrative: only the exact keys count. A list of earlier commits must not use those keys.
-- **`Branch:` conflicts are still order-dependent.** The first `Branch:` line is compared and a later, different one
-  only produces an `unknown` finding. Not changed by TRC-022E; a candidate for a later release.
+- **Every `Branch:` line is a current-state claim.** Each distinct `Branch:` value is compared with the actual branch
+  on its own, in any order (TRC-023C), exactly and case-sensitively. Two different values cannot both match, so a
+  conflict is a contradiction (exit 1) when the branch can be read. This changes the exit code for a handoff that
+  repeats `Branch:` with different values: before TRC-023C it depended on which line came first.
 - **Submodules are not inspected.**
 - **Alternates are always treated as external metadata.** Some forks and `--reference` clones need approval.
 - **Heuristic prose parsing.** Test-success claims are detected by pattern. A real claim phrased unusually is

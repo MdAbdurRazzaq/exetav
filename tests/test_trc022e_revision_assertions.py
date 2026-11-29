@@ -295,12 +295,14 @@ class CompatibilityGuards(_Base):
         data = json.loads(to_json(self._run(("HEAD", self.cur))))
         self.assertEqual(data["schema_version"], 3)
 
-    def test_branch_handling_is_deliberately_unchanged(self) -> None:
-        # Out of scope for TRC-022E: the first Branch: line still wins and a later one only warns.
+    def test_branch_conflicts_are_now_checked_per_value(self) -> None:
+        # TRC-022E left `Branch:` order-dependent (first value compared, later ones only warned, exit 3).
+        # TRC-023C closed that: every distinct value is compared, so the conflict is a contradiction.
+        # The full contract is in test_trc023c_branch_assertions.py.
         write(self.repo, "handoff.md", f"Branch: main\nBranch: other\nHEAD: {self.cur}\n")
         report = preflight.run_preflight(self.repo, "handoff.md")
-        self.assertTrue(any("conflicting branch value" in f.message for f in report.findings))
-        self.assertEqual(report.exit_code(), 3)
+        self.assertTrue(any("conflicting branch" in f.message for f in report.findings))
+        self.assertEqual(report.exit_code(), 1)
 
 
 if __name__ == "__main__":

@@ -23,7 +23,7 @@ untested" below.
 **Development candidate, not released.** This source tree is ahead of the published 0.1.0 release. It adds, since
 0.1.0: JSON report `schema_version` 3 (tri-state `repository.dirty`; see `beta/JSON-REPORT-V3.md`), a
 `git-metadata` `unknown` result instead of a crash when Git cannot report where its metadata lives, every
-`HEAD:`/`Commit:`/`SHA:` line checked on its own, and a Markdown coverage notice. The package version is still
+`HEAD:`/`Commit:`/`SHA:` and `Branch:` line checked on its own, and a Markdown coverage notice. The package version is still
 `0.1.0` because no release number has been chosen, so a wheel or source distribution built from this tree is a
 **candidate**, not the published 0.1.0 artifact, and must not be confused with it. It has been tested only on
 Windows 11 (see "Tested and untested"). Cross-platform validation and an independent review are still to come.
