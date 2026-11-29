@@ -19,6 +19,10 @@ Claims here reflect what was tested. Anything not listed as tested is untested.
 - **Not a sandbox.** See `SECURITY-GUIDANCE.md`.
 - **Fail-closed false positives.** Repositories with `extensions.worktreeConfig`, filters (for example Git LFS),
   includes or alternates get no working-tree status. Results may look noisier than the repository is.
+- **Git metadata that cannot be confirmed is `unknown`.** If Git fails, times out or returns nothing when asked
+  where the repository's metadata lives, Siftelo stops inspecting that repository. It reports a `git-metadata`
+  `unknown` finding, `status_inspected` false and `dirty` null, and exits 3 unless another finding takes
+  precedence (TRC-022C). It does not retry or guess.
 - **Submodules are not inspected.**
 - **Alternates are always treated as external metadata.** Some forks and `--reference` clones need approval.
 - **Heuristic prose parsing.** Test-success claims are detected by pattern. A real claim phrased unusually is

@@ -21,7 +21,9 @@ Order of operations for one inspection:
 2. `rev-parse --show-toplevel` with `GIT_CEILING_DIRECTORIES` set to the root's
    parent, so Git cannot discover an enclosing repository.
 3. `rev-parse --absolute-git-dir` and `--git-common-dir`: both must lie inside
-   the root unless approved. Object `alternates` are external metadata too.
+   the root unless approved. Object `alternates` are external metadata too. If
+   either command fails, times out or returns nothing, the boundary cannot be
+   confirmed: inspection stops with `blocked_reason` set (TRC-022C).
 4. HEAD and branch (read-only, no config-driven execution).
 5. Audit of the local config and of per-worktree config. Blocked if the config
    defines filter drivers, a worktree redirection, an include directive, an
@@ -347,9 +349,19 @@ def inspect_repository(project_root: Path, *, allow_external_git_metadata: bool 
     if _real(toplevel) != root:
         return state  # preflight reports the root mismatch and skips revision checks
 
-    # 3. Confirm the metadata locations Git itself reports.
-    git_dir = _real(_run_git(root, "absolute_git_dir").strip())
-    common_raw = _run_git(root, "git_common_dir").strip()
+    # 3. Confirm the metadata locations Git itself reports. If Git cannot report them the boundary
+    #    cannot be confirmed, so inspection stops here exactly as for a boundary violation (TRC-022C).
+    #    Only `GitError` (an expected command failure) is caught; anything else is a bug and propagates.
+    try:
+        git_dir_raw = _run_git(root, "absolute_git_dir").strip()
+        common_raw = _run_git(root, "git_common_dir").strip()
+        if not git_dir_raw or not common_raw:
+            raise GitError("git reported an empty metadata path")
+    except GitError as exc:
+        state.blocked_reason = (f"Git metadata locations could not be confirmed ({exc}); "
+                                "no further repository inspection was run")
+        return state
+    git_dir = _real(git_dir_raw)
     common_dir = _real(root / common_raw if not Path(common_raw).is_absolute() else common_raw)
     state.git_dir, state.common_dir = str(git_dir), str(common_dir)
     for label, path in (("git directory", git_dir), ("common directory", common_dir)):
