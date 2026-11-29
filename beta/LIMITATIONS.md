@@ -23,6 +23,11 @@ Claims here reflect what was tested. Anything not listed as tested is untested.
   where the repository's metadata lives, Siftelo stops inspecting that repository. It reports a `git-metadata`
   `unknown` finding, `status_inspected` false and `dirty` null, and exits 3 unless another finding takes
   precedence (TRC-022C). It does not retry or guess.
+- **Revision lines are always current-state claims.** Every `HEAD:`, `Commit:` and `SHA:` line is checked against
+  the current HEAD on its own, in any order (TRC-022E). There is no syntax for a historical revision, and none is
+  inferred from narrative: only the exact keys count. A list of earlier commits must not use those keys.
+- **`Branch:` conflicts are still order-dependent.** The first `Branch:` line is compared and a later, different one
+  only produces an `unknown` finding. Not changed by TRC-022E; a candidate for a later release.
 - **Submodules are not inspected.**
 - **Alternates are always treated as external metadata.** Some forks and `--reference` clones need approval.
 - **Heuristic prose parsing.** Test-success claims are detected by pattern. A real claim phrased unusually is

@@ -196,8 +196,14 @@ def _check_repository(report: PreflightReport, root: Path, handoff: HandoffDocum
     expected_heads = []
     if manifest and manifest.expected_head:
         expected_heads.append(("manifest", manifest.expected_head, "manifest:repository.expected_head"))
-    if handoff.head:
-        expected_heads.append(("handoff", handoff.head, f"handoff:{handoff.head_line}"))
+    # Every distinct handoff assertion (HEAD:, Commit:, SHA:) is checked on its own, so the result cannot
+    # depend on which line comes first (TRC-022E). A value repeated on several lines is one finding, cited
+    # at its first line.
+    seen_revisions: set[str] = set()
+    for assertion in handoff.revisions:
+        if assertion.value not in seen_revisions:
+            seen_revisions.add(assertion.value)
+            expected_heads.append(("handoff", assertion.value, f"handoff:{assertion.line}"))
     if not expected_heads:
         findings.append(Finding("unknown", "repository", "head", "no expected revision recorded",
                                 "handoff", "Add a 'HEAD: <sha>' line or a manifest expected_head."))

@@ -104,18 +104,32 @@ check twice with an unchanged tree before reading anything into a difference.
 ### 4.2 HEAD, Commit and SHA lines are current revision assertions
 
 A `HEAD:`, `Commit:` or `SHA:` line in the handoff (the three keys mean the same thing here) is a claim that the
-revision named is the current one. It is not a history record. Siftelo compares it with the repository's current
-HEAD: a match gives `verified_metadata`, and a different HEAD gives `stale`. Siftelo does not parse historical
-commits, so a handoff cannot show that an earlier revision was the right one.
+revision named is the current one. It is not a history record. Siftelo compares **every** such line with the
+repository's current HEAD, each on its own: a match gives `verified_metadata`, and a different HEAD gives `stale`.
+A value repeated on several lines is reported once. The order of the lines does not change the result.
 
 Only hexadecimal strings of 7 to 40 characters are accepted. Any other value is reported as an `unknown` warning.
+An abbreviated SHA and a full SHA agree when one is a prefix of the other, so `HEAD: 3f2a9c1` and
+`Commit: 3f2a9c1d...` (the full value) are not in conflict.
 
-### 4.3 First value and conflicting values
+**Historical revisions are not read.** Only the exact keys above, at the start of a line outside a code block, are
+current-state assertions. Siftelo does not infer history from wording. A line such as `Previous HEAD: ...`,
+`Base: ...` or "rolled back from `3f2a9c1`" is ordinary text and is not checked. If you want to record an earlier
+revision, write it in prose or in a code block, and do not use `HEAD:`, `Commit:` or `SHA:` for it: a list item
+`- Commit: <old sha>` is treated as a claim about the current revision and is reported as `stale`.
+Siftelo has no syntax for "historical revision" and does not add one in this release.
 
-The first `Branch:` line and the first valid `HEAD:`/`Commit:`/`SHA:` line are the values compared.
-A later line with a different value is not compared. It produces an `unknown` finding that names the conflicting
-value. Which of two conflicting lines counts as "first" depends on their order in the file. That order dependence
-is a known limitation; it is recorded for a separate investigation and is not fixed in this release.
+### 4.3 Conflicting values
+
+If the handoff's revision lines cannot all name the same commit, an `unknown` warning on the handoff says so and
+lists the values. That is in addition to the per-line check, not instead of it. When Git can be inspected, at most
+one of the conflicting values can match HEAD, so the others are `stale` and the result is a contradiction
+(exit code 1). When Git cannot be inspected (blocked metadata, not a repository, no commits), no value is compared
+and the warning alone gives exit code 3. The manifest's `expected_head` is checked independently of the handoff.
+
+`Branch:` is different and unchanged in this release: the first `Branch:` line is the value compared, and a later
+line with a different value produces an `unknown` finding but is not compared. Which of two conflicting `Branch:`
+lines counts as "first" therefore depends on their order. This is a known limitation (see `LIMITATIONS.md`).
 
 ### 4.4 Escaping in the Markdown report
 

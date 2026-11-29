@@ -5,6 +5,10 @@ from prose. Recognised markers:
 
 * Metadata lines (case-insensitive), e.g. ``Branch: main`` / ``HEAD: 3f2a...``
   or ``Commit: 3f2a...``. Only hex strings of 7-40 characters are accepted.
+  ``HEAD:``, ``Commit:`` and ``SHA:`` are current-revision assertions. Every one is
+  recorded in ``HandoffDocument.revisions`` and checked on its own; none is dropped
+  because another came first (TRC-022E). Other wording, such as ``Previous HEAD:`` or
+  a SHA in narrative, is not an assertion and is never inferred to be one.
 * Relative Markdown links ``[label](relative/path)`` and backticked paths in
   an ``## Evidence`` section. Absolute URLs and anchors are ignored.
 * Lines starting with ``Pending approval:`` are recorded as pending approvals.
@@ -118,12 +122,22 @@ class CheckedItem:
 
 
 @dataclass
+class RevisionAssertion:
+    """One explicit current-revision assertion (`HEAD:`, `Commit:` or `SHA:`) with a valid hex value."""
+
+    key: str  # "head" | "commit" | "sha"
+    value: str  # lower-case hex, 7 to 40 characters
+    line: int
+
+
+@dataclass
 class HandoffDocument:
     path_label: str
     branch: str | None = None
     branch_line: int | None = None  # line of the first accepted Branch: value
-    head: str | None = None
-    head_line: int | None = None  # line of the first accepted HEAD/commit value
+    head: str | None = None  # first accepted revision value; informational, preflight uses `revisions`
+    head_line: int | None = None  # line of that first value
+    revisions: list[RevisionAssertion] = field(default_factory=list)  # every valid assertion, file order
     metadata_lines: list[int] = field(default_factory=list)
     references: list[Reference] = field(default_factory=list)
     test_claims: list[TestClaim] = field(default_factory=list)
@@ -332,6 +346,23 @@ def _box_checked(match: re.Match) -> bool:
     return match.group("box") in ("x", "X")
 
 
+def _revision_conflict(revisions: list[RevisionAssertion]) -> str | None:
+    """One warning when the assertions cannot all name the same commit, or None.
+
+    Two values can name the same commit only when one is a prefix of the other. The values are compatible only if they form a prefix chain. Sorted, that holds exactly when each value is
+    a prefix of the next, so the check is linear after the sort. The text depends only on the set of values
+    and lines, never on their order in the file.
+    """
+    values = sorted({r.value for r in revisions})
+    if all(values[i + 1].startswith(values[i]) for i in range(len(values) - 1)):
+        return None
+    lines = sorted({r.line for r in revisions})
+    shown = ", ".join(v[:12] for v in values[:5]) + (f" and {len(values) - 5} more" if len(values) > 5 else "")
+    where = ", ".join(str(n) for n in lines[:8]) + (", ..." if len(lines) > 8 else "")
+    return (f"lines {where}: conflicting revision assertions ({shown}); "
+            "each is checked against the repository on its own")
+
+
 def parse_handoff(text: str, path_label: str) -> HandoffDocument:
     doc = HandoffDocument(path_label=path_label)
     in_evidence = False
@@ -362,11 +393,11 @@ def parse_handoff(text: str, path_label: str) -> HandoffDocument:
             else:
                 if not _SHA_RE.match(value):
                     doc.warnings.append(f"line {lineno}: {key} value is not a hex revision: {value!r}")
-                elif doc.head is None:
-                    doc.head = value.lower()
-                    doc.head_line = lineno
-                elif doc.head != value.lower():
-                    doc.warnings.append(f"line {lineno}: conflicting revision value {value!r}")
+                else:
+                    doc.revisions.append(RevisionAssertion(key=key, value=value.lower(), line=lineno))
+                    if doc.head is None:
+                        doc.head = value.lower()
+                        doc.head_line = lineno
 
         approval = _APPROVAL_RE.match(raw)
         if approval:
@@ -409,6 +440,10 @@ def parse_handoff(text: str, path_label: str) -> HandoffDocument:
             doc.warnings.append(f"reference list truncated at {MAX_REFERENCES} entries")
             doc.references = doc.references[:MAX_REFERENCES]
             break
+
+    conflict = _revision_conflict(doc.revisions)
+    if conflict:
+        doc.warnings.append(conflict)
 
     if unclosed_line is not None:
         hidden = [n for n in range(unclosed_line + 1, len(lines) + 1) if _would_extract(lines[n - 1])]
