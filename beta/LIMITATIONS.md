@@ -1,6 +1,7 @@
-# Siftelo 0.1.0 early beta: limitations and open issues
+# Siftelo 0.2.0 release candidate: limitations and open issues
 
-Claims here reflect what was tested. Anything not listed as tested is untested.
+Claims here reflect what was tested. Anything not listed as tested is untested. Results labelled 0.1.0 are historical
+results for the published release and are kept as they were.
 
 ## 1. Tested and untested
 
@@ -9,7 +10,7 @@ Claims here reflect what was tested. Anything not listed as tested is untested.
 | Python | **Tested:** 3.13.3 on Windows 11; 3.13.5 on Linux (independent review, TRC-014A). **Tested on GitHub-hosted runners:** 3.11, 3.12 and 3.13 on Windows and Ubuntu (TRC-017, one manual run, all six jobs passed). **Not run on a local machine:** 3.11 and 3.12. |
 | Git | **Tested:** 2.52.0 on Windows 11; 2.47.3 on Linux (independent review). **Untested:** the 2.32 minimum, and every other version. |
 | Operating system | **Tested:** Windows 11 (this workspace) and Linux (independent review, TRC-014A). **macOS:** not run. Linux results were not produced in this workspace. |
-| Test suite | **Windows 11, Python 3.13.3, Git 2.52.0:** 227 tests, all passed. **Linux, Python 3.13.5, Git 2.47.3 (independent review):** 226 passed, 1 skipped (Windows-specific), 0 failures. |
+| Test suite | **Published 0.1.0, Windows 11, Python 3.13.3, Git 2.52.0:** 227 tests, all passed. **Published 0.1.0, Linux, Python 3.13.5, Git 2.47.3 (independent review):** 226 passed, 1 skipped (Windows-specific), 0 failures. **0.2.0 candidate, Windows 11, Python 3.13.3, Git 2.52.0:** 436 tests, 431 passed, 5 POSIX-only skipped, 0 failures. **Preceding candidate (TRC-023C), Linux, Python 3.13.5, Git 2.47.3, unprivileged user (independent review):** 399 tests, 394 passed, 5 Windows-specific skipped, 0 failures, the five POSIX permission tests passed. The 0.2.0 candidate has not been run on Linux. |
 | Source distribution | The extracted sdist passes the full suite (227 tests) and builds a wheel that matches the clean-copy wheel (TRC-013 and TRC-014). |
 | Wheel | Built reproducibly on Windows 11 with setuptools 84.2.1 (same hash across two clean builds; TRC-016B). The hosted Linux build and the CRLF-checkout Windows build give different hashes (TRC-017; see L-25). The earlier 80.9.0 build has a different hash and is superseded. Installed offline into a fresh virtual environment. |
 | Demonstration | Both synthetic builds exit 3 (correct) and 1 (stale), through the installed command. |
@@ -65,6 +66,8 @@ Claims here reflect what was tested. Anything not listed as tested is untested.
   answer. Restoring system or global configuration was rejected: it is untrusted input and would make results
   depend on the machine (TRC-022D; see `QUICKSTART.md` section 4.1).
 - **Dirty trees are `unknown`.** Handoffs kept in the working tree produce review items.
+- **The 0.2.0 candidate has been tested on Windows 11 only.** See section 1. Linux evidence exists only for the
+  preceding candidate.
 - **Git versions.** See section 1 and `INSTALLATION.md`.
 
 ## 3. Open issues
@@ -75,7 +78,7 @@ Priority meanings:
 - **B** = should be resolved before a public release.
 - **C** = later.
 
-| ID | Priority | Status (0.1.0 early beta) | Issue | Proposed action |
+| ID | Priority | Status (0.2.0 candidate; 0.1.0 history kept) | Issue | Proposed action |
 |---|---|---|---|---|
 | L-01 | A | **Done.** Apache-2.0 selected; `LICENSE`, `NOTICE` and SPDX metadata added. Copyright notice set to `Copyright 2026 Marsh` (owner-approved). **Good-faith rights and provenance confirmation recorded** (not an absolute warranty). | None open. | See section 5 of `LICENSING.md`. |
 | L-02 | A | **Partly.** Owner-reported: GitHub and preliminary web checks found no obvious exact-name conflict. PyPI and npm: no project or package named `siftelo` at the 2026-11-25 checks. Trademark, checked 2026-11-25: EUIPO basic word search for `siftelo` returned no trade marks (a control search for `apple` returned results, so the search worked). UK IPO similar-word search, first page of five (44 results in total): registered similar marks include FINTELO (UK00906632459, Classes 9, 41 and 42) and several SOFTEL marks; the other pages were not reviewed. USPTO word search returned no result. IP India and WIPO Global Brand Database were not searched: the WIPO page showed a verification challenge, which was not bypassed. SIFTIA (Classes 42 and 35, owner MiWeb LLC) needs professional review. **Open.** | Name `Siftelo` not cleared for trademark use; FINTELO and SIFTIA need professional review. | Owner-led checks, including the IP India and WIPO searches, and professional review before any public listing or commercial use. |
@@ -94,7 +97,7 @@ Priority meanings:
 | L-19 | B | Partly addressed (TRC-011: checkboxes). | Stacked markers (`- - Blocked: x`, `- > Blocked: x`) are not read. This is a false negative. | Owner decision on stacked markers. |
 | L-20 | C | Open. | Some invisible or visually altering characters are shown as they are. Bare URLs are not neutralised in prose. | Accept for a human-read terminal report. |
 | L-21 | A | **Updated.** The CI workflow is manual-only, in `.github/workflows/`. Its first hosted run (run 45613575986) passed all six jobs. Actions are pinned to full commit SHAs (checkout v7.0.1, setup-python v7.1.0, both node24); their code was inspected statically, not owner-reviewed. The install uses setuptools 84.2.1, hash-checked and binary only, and `pyproject.toml` requires 84.1.0 or newer. Hosted runs are limited to the zero-spend, no-payment-method account: Actions stops once the included compute is used, rather than billing. | One manual hosted run has passed (run 45613575986) and has not been repeated; the pins are not yet owner-reviewed. | See `CI-PLAN.md` and `proposed-ci/`. Owner reviews the pinned code. |
-| L-22 | B | **New.** Version `0.1.0` is a plain release number. No pre-release suffix (for example `0.1.0b1`) was applied. | Owner decision on version naming. | Owner decides before any upload, since the suffix changes file names. |
+| L-22 | B | **Updated.** Versions `0.1.0` and `0.2.0` are plain release numbers. No pre-release suffix (for example `0.2.0rc1`) was applied to the candidate. | Owner decision on version naming. | Owner decides before any upload, since the suffix changes file names. |
 | L-23 | B | **New.** Source distribution archive bytes are not reproducible (member contents and names are). | A gzip timestamp and generated metadata carry build time. | Accept and report the content hash, as TRC-013 recommended. |
 | L-24 | B | **New.** The JSON `schema` string and the module, command and distribution names changed (TraceCue to Siftelo). | Consumers that match them must update. | Documented in `README.md` ("Name and compatibility"). |
 | L-25 | B | **New (TRC-019).** Wheel bytes depend on the checkout's line endings. The hosted Windows wheel (CRLF checkout) differs from the Linux hosted wheel and from the LF build. The canonical release wheel is built from LF source. | A rebuild from a CRLF Windows checkout gives a different wheel hash. | Publish checksums for the canonical wheel and document the difference. A line-ending policy needs its own approval. |

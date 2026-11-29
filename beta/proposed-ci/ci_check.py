@@ -32,7 +32,7 @@ import zipfile
 from pathlib import Path
 
 NAME = "siftelo"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 WHEEL_NAME = f"{NAME}-{VERSION}-py3-none-any.whl"
 SDIST_NAME = f"{NAME}-{VERSION}.tar.gz"
 TIMEOUT_SECONDS = 900

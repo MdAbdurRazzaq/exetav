@@ -1,7 +1,7 @@
-# Start here: Siftelo 0.1.0 early beta
+# Start here: Siftelo 0.2.0 release candidate
 
-Status: early public beta. Distributed as a wheel and a source distribution attached to the GitHub release.
-Not on PyPI. Read this page first; the other documents in `beta/` and `README.md` hold the detail and are linked
+Status: 0.2.0 release candidate, not published. Distributed as a wheel and a source distribution given to named
+testers, with a `SHA256SUMS.txt`. Not on a GitHub release and not on PyPI. The published release is still 0.1.0. Read this page first; the other documents in `beta/` and `README.md` hold the detail and are linked
 below rather than repeated.
 
 ## 1. What Siftelo does
@@ -27,42 +27,43 @@ Do not point it at a repository you do not control without reading `SECURITY-GUI
 
 ## 3. Requirements
 
-- Python 3.11, 3.12 or 3.13. Tested on Windows 11 with Python 3.13.3 and on GitHub-hosted Windows and Ubuntu runners
-  with Python 3.11, 3.12 and 3.13.
-- Git 2.32 or newer is the design target. Tested with Git 2.52.0 (Windows 11), 2.47.3 (Linux, independent review)
-  and the hosted runners' Git. The 2.32 minimum itself has not been tested.
+- Python 3.11, 3.12 or 3.13. This candidate was tested on Windows 11 with Python 3.13.3 only. The published 0.1.0 was
+  also tested on GitHub-hosted Windows and Ubuntu runners with Python 3.11, 3.12 and 3.13; that has not been repeated
+  for 0.2.0.
+- Git 2.32 or newer is the design target. This candidate was tested with Git 2.52.0 (Windows 11). An independent
+  Linux review of the preceding candidate used Git 2.47.3. The 2.32 minimum itself has not been tested.
 - No third-party Python packages. The wheel installs offline.
 
 ## 4. Install
 
-Download the wheel, the source distribution and `SHA256SUMS.txt` from the same GitHub release. Check both
-distribution files against `SHA256SUMS.txt` before you install. Each hash must match its line exactly.
+Use the wheel, the source distribution and `SHA256SUMS.txt` that were supplied together. Check both distribution
+files against `SHA256SUMS.txt` before you install. Each hash must match its line exactly.
 
 ### Windows (PowerShell)
 
-Run these in the folder that holds the downloaded files:
+Run these in the folder that holds the candidate files:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\siftelo-0.1.0-py3-none-any.whl, .\siftelo-0.1.0.tar.gz
+Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0-py3-none-any.whl, .\siftelo-0.2.0.tar.gz
 Get-Content .\SHA256SUMS.txt
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\siftelo-0.1.0-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\siftelo-0.2.0-py3-none-any.whl
 .\.venv\Scripts\siftelo.exe --version
 ```
 
-Expected output of the last line: `siftelo 0.1.0`.
+Expected output of the last line: `siftelo 0.2.0`.
 
 ### Linux (bash)
 
 ```bash
-sha256sum siftelo-0.1.0-py3-none-any.whl siftelo-0.1.0.tar.gz
-grep -E 'siftelo-0.1.0(-py3-none-any\.whl|\.tar\.gz)$' SHA256SUMS.txt
+sha256sum siftelo-0.2.0-py3-none-any.whl siftelo-0.2.0.tar.gz
+grep -E 'siftelo-0.2.0(-py3-none-any\.whl|\.tar\.gz)$' SHA256SUMS.txt
 python3 -m venv .venv
-.venv/bin/python -m pip install --no-index --no-deps ./siftelo-0.1.0-py3-none-any.whl
+.venv/bin/python -m pip install --no-index --no-deps ./siftelo-0.2.0-py3-none-any.whl
 .venv/bin/siftelo --version
 ```
 
-Expected output of the last line: `siftelo 0.1.0`.
+Expected output of the last line: `siftelo 0.2.0`.
 
 Install into a new virtual environment, not into a system-wide Python. The full install guide, including the
 source-tree route and troubleshooting, is `INSTALLATION.md`.
@@ -77,9 +78,9 @@ Continue in the same folder as section 4 and use the same virtual environment.
 
 ```powershell
 mkdir src
-tar -xzf .\siftelo-0.1.0.tar.gz -C .\src
-python .\src\siftelo-0.1.0\examples\build_demo.py .\demo
-python .\src\siftelo-0.1.0\examples\build_demo.py .\demo-stale --stale
+tar -xzf .\siftelo-0.2.0.tar.gz -C .\src
+python .\src\siftelo-0.2.0\examples\build_demo.py .\demo
+python .\src\siftelo-0.2.0\examples\build_demo.py .\demo-stale --stale
 .\.venv\Scripts\siftelo.exe --project-root .\demo\interrupted-work --handoff handoff.md --manifest manifest.json
 .\.venv\Scripts\siftelo.exe --project-root .\demo\axe-core-synthetic --handoff handoff.md --manifest manifest.json
 .\.venv\Scripts\siftelo.exe --project-root .\demo-stale\interrupted-work --handoff handoff.md --manifest manifest.json
@@ -90,9 +91,9 @@ python .\src\siftelo-0.1.0\examples\build_demo.py .\demo-stale --stale
 
 ```bash
 mkdir -p src
-tar -xzf siftelo-0.1.0.tar.gz -C src
-python3 src/siftelo-0.1.0/examples/build_demo.py ./demo
-python3 src/siftelo-0.1.0/examples/build_demo.py ./demo-stale --stale
+tar -xzf siftelo-0.2.0.tar.gz -C src
+python3 src/siftelo-0.2.0/examples/build_demo.py ./demo
+python3 src/siftelo-0.2.0/examples/build_demo.py ./demo-stale --stale
 .venv/bin/siftelo --project-root ./demo/interrupted-work --handoff handoff.md --manifest manifest.json
 .venv/bin/siftelo --project-root ./demo/axe-core-synthetic --handoff handoff.md --manifest manifest.json
 .venv/bin/siftelo --project-root ./demo-stale/interrupted-work --handoff handoff.md --manifest manifest.json

@@ -1,4 +1,4 @@
-# Siftelo 0.1.0 early beta: privacy statement
+# Siftelo 0.2.0 release candidate: privacy statement
 
 This statement describes what the Siftelo software does with data. It describes the code in this release, as tested on Windows 11 with Python 3.13.3 and Git 2.52.0. It is not a legal privacy notice for any
 service, and no service operated by the project exists.
@@ -79,5 +79,5 @@ was checked on 2026-11-25 for local paths, credentials and client references; no
 
 ## 8. Changes
 
-This statement applies to the 0.1.0 early beta. If the software starts to send data, store data or call
+This statement applies to the 0.2.0 release candidate and the published 0.1.0 early beta. If the software starts to send data, store data or call
 a network service, this statement must be revised before that release.

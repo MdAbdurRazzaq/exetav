@@ -15,47 +15,46 @@ checks these behaviours for the cases it covers. It uses only the Python standar
 **New here?** Start with [`beta/START-HERE-SIFTELO.md`](beta/START-HERE-SIFTELO.md): install, a synthetic
 demonstration and the expected results, for Windows and Linux.
 
-**Status: 0.1.0 early public beta.** Distributed as a wheel and a source distribution with the GitHub
-release. Not on PyPI. Tested on Windows 11 (Python 3.13.3, Git 2.52.0), on GitHub-hosted Windows and Linux
-runners with Python 3.11, 3.12 and 3.13, and on Linux by an independent review. See "Tested and
-untested" below.
-
-**Development candidate, not released.** This source tree is ahead of the published 0.1.0 release. It adds, since
-0.1.0: JSON report `schema_version` 3 (tri-state `repository.dirty`; see `beta/JSON-REPORT-V3.md`), a
-`git-metadata` `unknown` result instead of a crash when Git cannot report where its metadata lives, every
-`HEAD:`/`Commit:`/`SHA:` and `Branch:` line checked on its own, an `unknown` result instead of a crash when the
-operating system refuses access to Git metadata, evidence or referenced files, and a Markdown coverage notice. The package version is still
-`0.1.0` because no release number has been chosen, so a wheel or source distribution built from this tree is a
-**candidate**, not the published 0.1.0 artifact, and must not be confused with it. It has been tested only on
-Windows 11 (see "Tested and untested"). Cross-platform validation and an independent review are still to come.
+**Status: 0.2.0 release candidate, not published.** The published release is still **0.1.0** (early public beta, a
+wheel and a source distribution on the GitHub release, not on PyPI). This tree is version 0.2.0. It has not been
+pushed, tagged, released or uploaded anywhere, so a wheel or source distribution built from it is a **candidate**
+and its files (`siftelo-0.2.0-...`) are not a published release. Since 0.1.0 it adds: JSON report `schema_version` 3
+(tri-state `repository.dirty`; see `beta/JSON-REPORT-V3.md`), a `git-metadata` `unknown` result instead of a crash
+when Git cannot report where its metadata lives, an `unknown` result instead of a crash when the operating system
+refuses access to Git metadata, evidence or referenced files, every `HEAD:`/`Commit:`/`SHA:` and `Branch:` line
+checked on its own, decorated metadata (a bold key or a backtick-quoted value) read instead of silently ignored, and a Markdown
+coverage notice. The proposed release notes, including every consumer-visible change, are in
+`beta/RELEASE-NOTES-0.2.0.md`. This candidate has been tested on Windows 11 only; see "Tested and untested" for
+what has and has not been run.
 
 **Not a sandbox.** Siftelo reduces specific risks it has tested. It does not make an untrusted
 repository safe to open, and a result is not a security decision or an approval.
 
 ## Install
 
-From the GitHub release (recommended). Check both the wheel and the source distribution against `SHA256SUMS.txt`
-first, then install the wheel into a new virtual environment with no network access.
+From the candidate files you were given (0.2.0 is not on any release page or index). Check both the wheel and the
+source distribution against the `SHA256SUMS.txt` supplied with them first, then install the wheel into a new virtual
+environment with no network access. Do not mix them with the published 0.1.0 files.
 
 Windows (PowerShell):
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\siftelo-0.1.0-py3-none-any.whl, .\siftelo-0.1.0.tar.gz
+Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0-py3-none-any.whl, .\siftelo-0.2.0.tar.gz
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\siftelo-0.1.0-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\siftelo-0.2.0-py3-none-any.whl
 .\.venv\Scripts\siftelo.exe --version
 ```
 
 Linux (bash):
 
 ```bash
-sha256sum siftelo-0.1.0-py3-none-any.whl siftelo-0.1.0.tar.gz
+sha256sum siftelo-0.2.0-py3-none-any.whl siftelo-0.2.0.tar.gz
 python3 -m venv .venv
-.venv/bin/python -m pip install --no-index --no-deps ./siftelo-0.1.0-py3-none-any.whl
+.venv/bin/python -m pip install --no-index --no-deps ./siftelo-0.2.0-py3-none-any.whl
 .venv/bin/siftelo --version
 ```
 
-Expected output of the version command: `siftelo 0.1.0`. The full walk-through is `beta/START-HERE-SIFTELO.md`;
+Expected output of the version command: `siftelo 0.2.0`. The full walk-through is `beta/START-HERE-SIFTELO.md`;
 the full install guide, including the source-tree route and troubleshooting, is `beta/INSTALLATION.md`.
 
 ## Run
@@ -98,16 +97,16 @@ Both output formats carry a `readiness` object with `verified_readiness: false` 
 ## Demonstration
 
 The demonstration takes about five minutes and uses two made-up repositories. The builder is in the source
-distribution (`examples/`), not in the wheel, so extract `siftelo-0.1.0.tar.gz` first. The complete commands for
+distribution (`examples/`), not in the wheel, so extract `siftelo-0.2.0.tar.gz` first. The complete commands for
 Windows and Linux, with the expected exit code for each run, are in `beta/START-HERE-SIFTELO.md` (sections 4 and 5).
 
 In short (Windows, PowerShell, in the folder that holds the downloaded files and the virtual environment):
 
 ```powershell
 mkdir src
-tar -xzf .\siftelo-0.1.0.tar.gz -C .\src
-python .\src\siftelo-0.1.0\examples\build_demo.py .\demo
-python .\src\siftelo-0.1.0\examples\build_demo.py .\demo-stale --stale
+tar -xzf .\siftelo-0.2.0.tar.gz -C .\src
+python .\src\siftelo-0.2.0\examples\build_demo.py .\demo
+python .\src\siftelo-0.2.0\examples\build_demo.py .\demo-stale --stale
 .\.venv\Scripts\siftelo.exe --project-root .\demo\interrupted-work --handoff handoff.md --manifest manifest.json
 .\.venv\Scripts\siftelo.exe --project-root .\demo-stale\interrupted-work --handoff handoff.md --manifest manifest.json
 ```
@@ -120,13 +119,13 @@ fact no longer matches the repository). `beta/QUICKSTART.md` explains each step.
 Siftelo was called TraceCue during development (milestones TRC-004 to TRC-013; earlier milestones
 used the name agent-project-navigator). The rename is listed below. No verification logic, exit code, readiness rule or approval rule changed.
 
-| before (TRC-004 to TRC-013, as TraceCue) | now (Siftelo 0.1.0) |
+| before (TRC-004 to TRC-013, as TraceCue) | now (Siftelo 0.1.0 and later) |
 |---|---|
 | `python -m tracecue` | `python -m siftelo` |
 | console command `tracecue` | `siftelo` (no alias kept) |
 | import path `tracecue` | `siftelo` |
 | distribution name `tracecue` | `siftelo` |
-| JSON `schema` `tracecue/preflight-report` | `siftelo/preflight-report` (`schema_version` 2 in 0.1.0; 3 in the next release, see `beta/JSON-REPORT-V3.md`) |
+| JSON `schema` `tracecue/preflight-report` | `siftelo/preflight-report` (`schema_version` 2 in 0.1.0; 3 from 0.2.0, see `beta/JSON-REPORT-V3.md`) |
 | Markdown title `# TraceCue Handoff Preflight` | `# Siftelo Handoff Preflight` |
 
 Consumers that match the JSON `schema` string or the module, command or distribution name must
@@ -141,8 +140,8 @@ identifiers in reports and test comments are kept as references.
 | Git | 2.52.0 (Windows 11) and 2.47.3 (Linux): **tested**. Hosted runners used Git 2.56.1. The 2.32 minimum is a design target, **untested**. |
 | Operating systems | Windows 11 locally and Windows on GitHub-hosted runners: **tested**. Linux: **tested** on Ubuntu runners and by independent review. macOS: **not run**. |
 
-Test results by platform. The first three lines are for the **published 0.1.0 release**; the development
-candidate is listed after them.
+Test results by platform. The first three lines are historical results for the **published 0.1.0 release** and are
+kept unchanged; the 0.2.0 candidate is listed after them.
 
 - Windows 11, Python 3.13.3, Git 2.52.0: 227 tests, all passed.
 - Linux, Python 3.13.5, Git 2.47.3 (independent review, TRC-014A): 226 passed, 1 skipped (a
@@ -151,11 +150,15 @@ candidate is listed after them.
   and 3.13. Each of the six jobs ran 227 tests and passed, and each ran the offline install and the eight CLI
   demonstration checks.
 
-- **Development candidate (unreleased), Windows 11, Python 3.13.3, Git 2.52.0:** 436 tests: 431 passed and 5 were
+- **0.2.0 release candidate (unpublished), Windows 11, Python 3.13.3, Git 2.52.0:** 436 tests: 431 passed and 5 were
   skipped (the POSIX permission-bit tests, which need a POSIX system), 0 failures, on the
   local machine. Local wheel and source-distribution build, offline installation and the synthetic demonstrations
-  were run on the same machine. **Not run:** Linux, macOS, other Python versions, Git versions other than 2.52.0,
-  and GitHub-hosted runners.
+  were run on the same machine. **Not run for this candidate:** Linux, macOS, other Python versions, Git versions
+  other than 2.52.0, and GitHub-hosted runners.
+- **Preceding candidate (TRC-023C, version string 0.1.0, 399 tests), Linux, Python 3.13.5, Git 2.47.3, unprivileged
+  user (independent review, not produced in this workspace):** 394 passed, 5 Windows-specific tests skipped, 0
+  failures; the five POSIX permission-bit tests passed and the wheel installed offline. This is evidence for the
+  predecessor of 0.2.0, not for 0.2.0 itself.
 
 Both 0.1.0 runs covered the extracted-sdist tests, the offline installation, the CI driver and the eight
 CLI demonstration checks (two synthetic examples, correct and stale builds, Markdown and JSON).
@@ -181,6 +184,9 @@ The most important limits (full list in `beta/LIMITATIONS.md`):
   CRLF (`core.autocrlf=true`) can be listed as modified while plain `git status` says clean. It is reported,
   never hidden. A `.gitattributes` or a repository-local `core.autocrlf` gives a machine-independent answer
   (`beta/QUICKSTART.md`, section 4.1).
+- `Branch:`, `HEAD:`, `Commit:` and `SHA:` are read in plain, quoted, single-backtick and bold-key forms; a recognised
+  line with an unreadable value, or a key in unsupported emphasis, is an `unknown` warning, never silently ignored
+  (`beta/QUICKSTART.md`, section 4.2a).
 - Every `HEAD:`, `Commit:` and `SHA:` line is a claim about the **current** revision. Historical revisions have no
   syntax and are not read (`beta/QUICKSTART.md`, section 4.2).
 - Submodules are not inspected. Reports are heuristic and may miss unusual phrasing.
@@ -196,7 +202,7 @@ python -m unittest discover -s tests
 The suite contains 436 tests. Tests that need one platform are skipped on the other. On the Windows 11 machine
 used for the candidate, 5 POSIX permission-bit tests are skipped and the 4 tests that remove access with a Windows
 ACL run. On Linux, one older Windows-specific test and the 4 ACL tests are skipped, and the POSIX permission tests
-run (not yet measured on Linux for this candidate; see "Tested and untested"). The permission tests are skipped
+run (measured on Linux only for the preceding candidate; see "Tested and untested"). The permission tests are skipped
 when run as root, because root ignores permission bits.
 
 ## Licence and copyright

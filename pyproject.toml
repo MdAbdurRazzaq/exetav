@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "siftelo"
-version = "0.1.0"
+version = "0.2.0"
 description = "Siftelo: clarity before action. A read-only preflight that checks whether an agent handoff still matches its Git repository. Not a sandbox for untrusted repositories."
 readme = "README.md"
 # SPDX expression (PEP 639). The copyright notice is in NOTICE (Copyright 2026 Marsh).

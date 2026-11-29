@@ -3,24 +3,24 @@
 This walk-through uses two synthetic repositories that `examples/build_demo.py` creates. It touches no real
 project and needs no network access. It takes about a minute.
 
-## 0. Install the published wheel first
+## 0. Install the supplied wheel first
 
-Install the published wheel as described in `beta/INSTALLATION.md`, section 2: check its SHA-256 against
+Install the supplied candidate wheel as described in `beta/INSTALLATION.md`, section 2: check its SHA-256 against
 `SHA256SUMS.txt`, then install it into a new virtual environment with `--no-index --no-deps`. The commands below
 then use the installed `siftelo.exe`.
 
-The demonstration builder is not in the wheel. It is in the source distribution, `siftelo-0.1.0.tar.gz`. Check that
+The demonstration builder is not in the wheel. It is in the source distribution, `siftelo-0.2.0.tar.gz`. Check that
 archive against `SHA256SUMS.txt` too, and extract it into a new folder, for example `C:\siftelo-src`.
-The commands below assume that the current folder is the extracted `siftelo-0.1.0` folder and that `.venv` was
+The commands below assume that the current folder is the extracted `siftelo-0.2.0` folder and that `.venv` was
 created inside it, in PowerShell:
 
 ```powershell
-cd C:\siftelo-src\siftelo-0.1.0
+cd C:\siftelo-src\siftelo-0.2.0
 python -m venv .venv
-.venv\Scripts\python.exe -m pip install --no-index --no-deps C:\siftelo-download\siftelo-0.1.0-py3-none-any.whl
+.venv\Scripts\python.exe -m pip install --no-index --no-deps C:\siftelo-download\siftelo-0.2.0-py3-none-any.whl
 ```
 
-If you have no published wheel and are working from a source tree instead, follow `beta/INSTALLATION.md`, section 5,
+If you have no supplied wheel and are working from a source tree instead, follow `beta/INSTALLATION.md`, section 5,
 and replace `.venv\Scripts\siftelo.exe` below with `python -m siftelo` after `$env:PYTHONPATH = "src"`.
 
 ## 1. Build the correct demonstration

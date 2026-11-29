@@ -1,4 +1,4 @@
-# Siftelo 0.1.0 early beta: licensing, provenance and attribution
+# Siftelo 0.2.0 release candidate: licensing, provenance and attribution
 
 Status: licence **Apache-2.0** (owner-approved). Copyright notice **`Copyright 2026 Marsh`** (owner-approved, TRC-014A).
 **Rights and provenance: good-faith confirmation by the owner** (section 5).

@@ -135,5 +135,5 @@ The Markdown report has no schema version. Its equivalent line is:
 
 ## Support statement
 
-Version 2 remains readable for the 0.1.0 release. Consumers that match the `schema` string should keep
+Version 2 is what the published 0.1.0 release emits; version 3 is emitted from 0.2.0. Consumers that match the `schema` string should keep
 doing so. Migrate to version 3 by applying the rules above, not by changing the schema check.

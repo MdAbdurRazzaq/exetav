@@ -1,13 +1,13 @@
-# Siftelo 0.1.0 early beta: installation
+# Siftelo 0.2.0 release candidate: installation
 
-Status: 0.1.0 early public beta. Distributed with the GitHub release. Not published on any package index.
+Status: 0.2.0 **release candidate, not published**. The files are given to named testers with a `SHA256SUMS.txt`.
+They are not on a GitHub release or any package index.
 
-**Published release and development candidate.** This guide describes installing the published 0.1.0 release.
-The source tree it ships in may be a later, unreleased development candidate (see the README). A candidate keeps
-the version `0.1.0` and therefore produces files with the same names as the release, for example
-`siftelo-0.1.0-py3-none-any.whl`. Do not compare a wheel you built from such a tree with the release's
-`SHA256SUMS.txt`: the contents differ, so the hashes must differ. Keep the two apart, and use
-`siftelo --format json` to see which report `schema_version` (2 for 0.1.0, 3 for the candidate) you are running.
+**Candidate and published release.** This guide installs the 0.2.0 candidate files. The published release is still
+0.1.0, with files named `siftelo-0.1.0-...` and its own `SHA256SUMS.txt`; do not mix the two sets of files or
+their checksums. The report `schema_version` tells you which you are running: 2 for 0.1.0, 3 for 0.2.0
+(`siftelo --format json`). A wheel you build yourself from this source tree is also named `siftelo-0.2.0-...` but is
+not the candidate wheel unless its SHA-256 matches the candidate `SHA256SUMS.txt` (see section 3).
 
 ## 1. Requirements
 
@@ -18,23 +18,24 @@ the version `0.1.0` and therefore produces files with the same names as the rele
 | Operating system | Windows 11 and Linux (independent review) | Windows and Linux | macOS (not run) |
 | Dependencies | none | standard library only | none |
 
-Tested results are in the README ("Tested and untested"). The Linux results come from an independent review
-of the TRC-014 candidate; they were not produced in this workspace.
+Tested results are in the README ("Tested and untested"). The Linux results come from independent reviews of earlier
+candidates (TRC-014 and TRC-023C); they were not produced in this workspace, and the 0.2.0 candidate itself has not
+been run on Linux.
 
 Siftelo uses only the Python standard library. Nothing is downloaded at run time.
 
-## 2. Published wheel first (recommended)
+## 2. Supplied wheel first (recommended)
 
-Use the wheel that the GitHub release publishes. Do not build your own copy unless no published wheel is
-available for your use (section 3). Every step below runs with no network access once the files are on disk.
+Use the candidate wheel you were given. Do not build your own copy unless no wheel is available for your use
+(section 3). Every step below runs with no network access once the files are on disk.
 
-### 2.1 Get the release files
+### 2.1 Get the candidate files
 
-From the GitHub release, download these files into one new folder, for example `C:\siftelo-download`:
+Put the files you were given into one new folder, for example `C:\siftelo-download`:
 
-* `siftelo-0.1.0-py3-none-any.whl`, the wheel;
-* `siftelo-0.1.0.tar.gz`, the source distribution (optional, for the demonstration and for review);
-* `SHA256SUMS.txt`, the checksums for both files.
+* `siftelo-0.2.0-py3-none-any.whl`, the wheel;
+* `siftelo-0.2.0.tar.gz`, the source distribution (optional, for the demonstration and for review);
+* `SHA256SUMS.txt`, the checksums for both files, supplied with them.
 
 ### 2.2 Verify the checksums before installing
 
@@ -42,12 +43,12 @@ Compute the hashes, then compare each one with its line in `SHA256SUMS.txt`:
 
 ```powershell
 cd C:\siftelo-download
-Get-FileHash -Algorithm SHA256 .\siftelo-0.1.0-py3-none-any.whl, .\siftelo-0.1.0.tar.gz
+Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0-py3-none-any.whl, .\siftelo-0.2.0.tar.gz
 Get-Content .\SHA256SUMS.txt
 ```
 
-The hash must match the line for that file exactly. If it does not match, do not install the file. Download it
-again from the release, and report the mismatch.
+The hash must match the line for that file exactly. If it does not match, do not install the file. Ask for it
+again from the person who supplied it, and report the mismatch.
 
 ### 2.3 Install into a new isolated environment, offline
 
@@ -56,10 +57,10 @@ contacting any index and from installing anything else, because Siftelo has no d
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\python.exe -m pip install --no-index --no-deps .\siftelo-0.1.0-py3-none-any.whl
+.venv\Scripts\python.exe -m pip install --no-index --no-deps .\siftelo-0.2.0-py3-none-any.whl
 ```
 
-On Linux, use `python3 -m venv .venv` and `.venv/bin/python -m pip install --no-index --no-deps ./siftelo-0.1.0-py3-none-any.whl`.
+On Linux, use `python3 -m venv .venv` and `.venv/bin/python -m pip install --no-index --no-deps ./siftelo-0.2.0-py3-none-any.whl`.
 
 ### 2.4 Check the installed command
 
@@ -67,21 +68,23 @@ On Linux, use `python3 -m venv .venv` and `.venv/bin/python -m pip install --no-
 .venv\Scripts\siftelo.exe --version
 ```
 
-Expected: `siftelo 0.1.0`, exit 0. Then continue with section 7.
+Expected: `siftelo 0.2.0`, exit 0. Then continue with section 7.
 
 ## 3. Build the wheel from source (only when no published wheel is available)
 
 Build the wheel from a source tree. The build below uses the `setuptools` already installed in the
 interpreter, so it needs no network access. Check that it is 84.1.0 or newer, the minimum in `pyproject.toml`:
-`python -c "import setuptools; print(setuptools.__version__)"`. The current release build uses `setuptools` 84.2.1.
+`python -c "import setuptools; print(setuptools.__version__)"`. The candidate build uses `setuptools` 84.2.1.
 Earlier candidates were built with 80.9.0, which has known advisories, and are superseded.
 
 ```powershell
 python -m pip wheel . --no-deps --no-build-isolation -w dist
 ```
 
-Then install it into a new virtual environment, with no index, exactly as in section 2.3, using `dist\siftelo-0.1.0-py3-none-any.whl`.
-A wheel you built yourself has no published checksum to compare. Keep it separate from the published files.
+Then install it into a new virtual environment, with no index, exactly as in section 2.3, using `dist\siftelo-0.2.0-py3-none-any.whl`.
+A wheel you built yourself has no supplied checksum to compare. Keep it separate from the candidate files. Wheel
+bytes depend on the source line endings, so a build from a CRLF checkout differs from the candidate wheel, which
+was built from an LF export (see `LIMITATIONS.md`, L-25).
 
 Building the wheel from the source tree writes `build/` and `src/siftelo.egg-info/` there. Build from a
 copy if you need the tree left clean.
@@ -129,7 +132,7 @@ Or delete the virtual environment folder.
 
 | Symptom | What to do |
 |---|---|
-| A hash does not match `SHA256SUMS.txt` | Do not install that file. Download it again from the release. If it still does not match, report it. |
+| A hash does not match `SHA256SUMS.txt` | Do not install that file. Ask for it again from the person who supplied it. If it still does not match, report it. |
 | Exit 3, and the report says the project root has no `.git` of its own | The folder is not the root of a Git repository (Siftelo does not search upward). Point `--project-root` at the folder that holds `.git`. |
 | Exit 2 | The handoff or manifest could not be processed (the report's `## Errors` section says why), or the command line was wrong (the usage message goes to stderr). |
 | The report shows Git-related items as `unknown` | Git could not be run or its output was refused. Confirm that `git --version` works in the same terminal. |

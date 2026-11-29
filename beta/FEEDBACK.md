@@ -1,4 +1,4 @@
-# Siftelo 0.1.0 early beta: feedback instructions
+# Siftelo 0.2.0 release candidate: feedback instructions
 
 Thank you for testing Siftelo. Feedback is most useful when it is specific and when it is safe to share.
 
@@ -49,7 +49,7 @@ shared in full.
 ## Feedback template
 
 ```markdown
-Siftelo version: 0.1.0 (early beta)
+Siftelo version: 0.2.0 (release candidate)
 Install route: source tree / wheel / other
 OS and version:
 Python version:

@@ -56,7 +56,7 @@ output.
    line for this run too.
 6. Rebuild the wheel from the extracted sdist. Its hash must match the clean-copy wheel.
 7. Create a fresh virtual environment and install the wheel with `--no-index --no-deps`. Run `siftelo --version`
-   (expected `siftelo 0.1.0`) and `siftelo --help`, both expected 0.
+   (expected `siftelo 0.2.0`) and `siftelo --help`, both expected 0.
 8. Build the two demonstrations from the extracted sdist's `examples/`: the correct build and the `--stale` build.
    Run `siftelo` on each example, in Markdown and JSON. Expected: correct build 3, stale build 1.
 9. Write the wheel, the sdist, `SHA256SUMS.txt` and the demonstration reports to the artifacts folder. The workflow
