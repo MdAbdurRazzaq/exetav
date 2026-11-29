@@ -23,7 +23,8 @@ untested" below.
 **Development candidate, not released.** This source tree is ahead of the published 0.1.0 release. It adds, since
 0.1.0: JSON report `schema_version` 3 (tri-state `repository.dirty`; see `beta/JSON-REPORT-V3.md`), a
 `git-metadata` `unknown` result instead of a crash when Git cannot report where its metadata lives, every
-`HEAD:`/`Commit:`/`SHA:` and `Branch:` line checked on its own, and a Markdown coverage notice. The package version is still
+`HEAD:`/`Commit:`/`SHA:` and `Branch:` line checked on its own, an `unknown` result instead of a crash when the
+operating system refuses access to Git metadata, evidence or referenced files, and a Markdown coverage notice. The package version is still
 `0.1.0` because no release number has been chosen, so a wheel or source distribution built from this tree is a
 **candidate**, not the published 0.1.0 artifact, and must not be confused with it. It has been tested only on
 Windows 11 (see "Tested and untested"). Cross-platform validation and an independent review are still to come.
@@ -150,7 +151,8 @@ candidate is listed after them.
   and 3.13. Each of the six jobs ran 227 tests and passed, and each ran the offline install and the eight CLI
   demonstration checks.
 
-- **Development candidate (unreleased), Windows 11, Python 3.13.3, Git 2.52.0:** 326 tests, all passed on the
+- **Development candidate (unreleased), Windows 11, Python 3.13.3, Git 2.52.0:** 399 tests: 394 passed and 5 were
+  skipped (the POSIX permission-bit tests, which need a POSIX system), 0 failures, on the
   local machine. Local wheel and source-distribution build, offline installation and the synthetic demonstrations
   were run on the same machine. **Not run:** Linux, macOS, other Python versions, Git versions other than 2.52.0,
   and GitHub-hosted runners.
@@ -191,8 +193,11 @@ Standard `unittest`, using temporary synthetic Git repositories:
 python -m unittest discover -s tests
 ```
 
-The suite contains 326 tests. On Linux one of them is skipped, because it is Windows-specific (see
-"Tested and untested").
+The suite contains 399 tests. Tests that need one platform are skipped on the other. On the Windows 11 machine
+used for the candidate, 5 POSIX permission-bit tests are skipped and the 4 tests that remove access with a Windows
+ACL run. On Linux, one older Windows-specific test and the 4 ACL tests are skipped, and the POSIX permission tests
+run (not yet measured on Linux for this candidate; see "Tested and untested"). The permission tests are skipped
+when run as root, because root ignores permission bits.
 
 ## Licence and copyright
 
