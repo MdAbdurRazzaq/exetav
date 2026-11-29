@@ -2,6 +2,13 @@
 
 Status: 0.1.0 early public beta. Distributed with the GitHub release. Not published on any package index.
 
+**Published release and development candidate.** This guide describes installing the published 0.1.0 release.
+The source tree it ships in may be a later, unreleased development candidate (see the README). A candidate keeps
+the version `0.1.0` and therefore produces files with the same names as the release, for example
+`siftelo-0.1.0-py3-none-any.whl`. Do not compare a wheel you built from such a tree with the release's
+`SHA256SUMS.txt`: the contents differ, so the hashes must differ. Keep the two apart, and use
+`siftelo --format json` to see which report `schema_version` (2 for 0.1.0, 3 for the candidate) you are running.
+
 ## 1. Requirements
 
 | requirement | tested | declared or designed for | not tested |

@@ -20,6 +20,14 @@ release. Not on PyPI. Tested on Windows 11 (Python 3.13.3, Git 2.52.0), on GitHu
 runners with Python 3.11, 3.12 and 3.13, and on Linux by an independent review. See "Tested and
 untested" below.
 
+**Development candidate, not released.** This source tree is ahead of the published 0.1.0 release. It adds, since
+0.1.0: JSON report `schema_version` 3 (tri-state `repository.dirty`; see `beta/JSON-REPORT-V3.md`), a
+`git-metadata` `unknown` result instead of a crash when Git cannot report where its metadata lives, every
+`HEAD:`/`Commit:`/`SHA:` line checked on its own, and a Markdown coverage notice. The package version is still
+`0.1.0` because no release number has been chosen, so a wheel or source distribution built from this tree is a
+**candidate**, not the published 0.1.0 artifact, and must not be confused with it. It has been tested only on
+Windows 11 (see "Tested and untested"). Cross-platform validation and an independent review are still to come.
+
 **Not a sandbox.** Siftelo reduces specific risks it has tested. It does not make an untrusted
 repository safe to open, and a result is not a security decision or an approval.
 
@@ -132,7 +140,8 @@ identifiers in reports and test comments are kept as references.
 | Git | 2.52.0 (Windows 11) and 2.47.3 (Linux): **tested**. Hosted runners used Git 2.56.1. The 2.32 minimum is a design target, **untested**. |
 | Operating systems | Windows 11 locally and Windows on GitHub-hosted runners: **tested**. Linux: **tested** on Ubuntu runners and by independent review. macOS: **not run**. |
 
-Test results by platform:
+Test results by platform. The first three lines are for the **published 0.1.0 release**; the development
+candidate is listed after them.
 
 - Windows 11, Python 3.13.3, Git 2.52.0: 227 tests, all passed.
 - Linux, Python 3.13.5, Git 2.47.3 (independent review, TRC-014A): 226 passed, 1 skipped (a
@@ -141,7 +150,12 @@ Test results by platform:
   and 3.13. Each of the six jobs ran 227 tests and passed, and each ran the offline install and the eight CLI
   demonstration checks.
 
-Both runs covered the extracted-sdist tests, the offline installation, the CI driver and the eight
+- **Development candidate (unreleased), Windows 11, Python 3.13.3, Git 2.52.0:** 326 tests, all passed on the
+  local machine. Local wheel and source-distribution build, offline installation and the synthetic demonstrations
+  were run on the same machine. **Not run:** Linux, macOS, other Python versions, Git versions other than 2.52.0,
+  and GitHub-hosted runners.
+
+Both 0.1.0 runs covered the extracted-sdist tests, the offline installation, the CI driver and the eight
 CLI demonstration checks (two synthetic examples, correct and stale builds, Markdown and JSON).
 
 ## Privacy and security
@@ -161,6 +175,12 @@ The most important limits (full list in `beta/LIMITATIONS.md`):
 - Fenced and indented code blocks are skipped. Link checks confirm existence only.
 - Repositories with per-worktree config, filters (for example Git LFS), includes or alternates get
   no working-tree status. This is deliberate and can look noisy.
+- Siftelo ignores system and global Git configuration, so on Windows a checkout that Git converted from LF to
+  CRLF (`core.autocrlf=true`) can be listed as modified while plain `git status` says clean. It is reported,
+  never hidden. A `.gitattributes` or a repository-local `core.autocrlf` gives a machine-independent answer
+  (`beta/QUICKSTART.md`, section 4.1).
+- Every `HEAD:`, `Commit:` and `SHA:` line is a claim about the **current** revision. Historical revisions have no
+  syntax and are not read (`beta/QUICKSTART.md`, section 4.2).
 - Submodules are not inspected. Reports are heuristic and may miss unusual phrasing.
 
 ## Tests
@@ -171,7 +191,7 @@ Standard `unittest`, using temporary synthetic Git repositories:
 python -m unittest discover -s tests
 ```
 
-The suite contains 271 tests. On Linux one of them is skipped, because it is Windows-specific (see
+The suite contains 326 tests. On Linux one of them is skipped, because it is Windows-specific (see
 "Tested and untested").
 
 ## Licence and copyright

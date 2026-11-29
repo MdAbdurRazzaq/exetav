@@ -349,9 +349,10 @@ def _box_checked(match: re.Match) -> bool:
 def _revision_conflict(revisions: list[RevisionAssertion]) -> str | None:
     """One warning when the assertions cannot all name the same commit, or None.
 
-    Two values can name the same commit only when one is a prefix of the other. The values are compatible only if they form a prefix chain. Sorted, that holds exactly when each value is
-    a prefix of the next, so the check is linear after the sort. The text depends only on the set of values
-    and lines, never on their order in the file.
+    Two values can name the same commit only when one is a prefix of the other, so all of them are
+    compatible only if they form a prefix chain. Sorted, that holds exactly when each value is a prefix of
+    the next, so the check is linear after the sort. The text depends only on the set of values and lines,
+    never on their order in the file.
     """
     values = sorted({r.value for r in revisions})
     if all(values[i + 1].startswith(values[i]) for i in range(len(values) - 1)):
