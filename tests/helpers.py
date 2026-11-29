@@ -12,13 +12,27 @@ _SRC = Path(__file__).resolve().parent.parent / "src"
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
+# Fixtures must not depend on the machine's Git configuration (TRC-022D). On Git for Windows the system
+# config sets `core.autocrlf=true`, which makes any checkout write CRLF. Every fixture Git call therefore
+# runs with no system or global config and no inherited GIT_* variables, and with line-ending conversion
+# off unless a test asks for it explicitly with its own `-c core.autocrlf=...` (later `-c` options win).
 GIT_ID = ["-c", "user.name=Synthetic Test", "-c", "user.email=test@example.invalid",
-          "-c", "commit.gpgsign=false"]
+          "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false"]
+
+
+def hermetic_git_env(base: dict[str, str] | None = None) -> dict[str, str]:
+    """Environment for fixture Git calls: no GIT_* inheritance, no system or global config."""
+    source = dict(os.environ if base is None else base)
+    env = {k: v for k, v in source.items() if not k.upper().startswith("GIT_")}
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    return env
 
 
 def git(repo: Path, *args: str) -> str:
     proc = subprocess.run(["git", *GIT_ID, *args], cwd=str(repo), capture_output=True, text=True,
-                          check=True, shell=False)
+                          check=True, shell=False, env=hermetic_git_env())
     return proc.stdout.strip()
 
 

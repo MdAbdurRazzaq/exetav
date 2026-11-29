@@ -91,6 +91,16 @@ The `Repository` section has one line for the working tree:
 In JSON, the same fact is `repository.dirty` being `null`, with `status_inspected` false. The migration notes are
 in `beta/JSON-REPORT-V3.md`.
 
+**Windows checkouts that converted line endings.** Git for Windows is commonly installed with `core.autocrlf=true`
+in its system configuration. Siftelo deliberately ignores system and global Git configuration, so it does not apply
+that conversion. In a checkout that was converted from LF to CRLF, plain `git status` can report a clean tree while
+Siftelo lists the same files as modified (`dirty: yes`). Siftelo cannot tell this from a real edit, so it reports
+the files rather than hiding them. This is a conservative false positive, never a false "clean". To get the same
+answer on every machine, record the policy in the repository: commit a `.gitattributes` (for example
+`* text=auto eol=crlf`, or `eol=lf`), or set `core.autocrlf` in the repository's own `.git/config`. Siftelo reads
+both. The state of Git's cached file information can also change the result for converted files, so run the same
+check twice with an unchanged tree before reading anything into a difference.
+
 ### 4.2 HEAD, Commit and SHA lines are current revision assertions
 
 A `HEAD:`, `Commit:` or `SHA:` line in the handoff (the three keys mean the same thing here) is a claim that the

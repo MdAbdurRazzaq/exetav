@@ -33,6 +33,13 @@ Claims here reflect what was tested. Anything not listed as tested is untested.
 - **Code is skipped, with simplified rules.** Fenced blocks and four-space indented blocks are not read. The rules
   follow CommonMark for the constructs a handoff uses, not for every construct.
 - **Link checks confirm existence only.** Content is not read.
+- **CRLF checkout conversion can look like modification (Windows).** Siftelo ignores system and global Git
+  configuration, so it does not apply a `core.autocrlf=true` policy that Git for Windows installs system-wide.
+  A converted checkout can then be reported as modified while plain `git status` says clean. The report is
+  conservative (it never hides a change). Whether such a file is flagged can also depend on Git's cached file
+  information. A repository-local `core.autocrlf` or a `.gitattributes` is read and gives a machine-independent
+  answer. Restoring system or global configuration was rejected: it is untrusted input and would make results
+  depend on the machine (TRC-022D; see `QUICKSTART.md` section 4.1).
 - **Dirty trees are `unknown`.** Handoffs kept in the working tree produce review items.
 - **Git versions.** See section 1 and `INSTALLATION.md`.
 
