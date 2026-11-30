@@ -127,7 +127,7 @@ class OrderIndependence(_Base):
         for perm in itertools.permutations([("HEAD", self.cur), ("Commit", self.cur)]):
             report = self._run(*perm, manifest=manifest)
             self.assertEqual(report.exit_code(), 1)
-            self.assertTrue(any(f.status == "stale" and f.message.startswith("manifest expects")
+            self.assertTrue(any(f.status == "stale" and f.message.startswith("manifest current-state revision")
                                 for f in report.findings))
 
 
@@ -280,12 +280,12 @@ class CompatibilityGuards(_Base):
                                             f"handoff revision {self.cur[:12]} matches HEAD {self.cur[:12]}")])
         self.assertEqual([f.evidence for f in ok.findings if f.subject == "head"], ["handoff:2"])
         stale = self._run(("HEAD", self.old))
-        self.assertEqual(self._heads(stale), [("stale", f"handoff expects {self.old[:12]} but HEAD is "
+        self.assertEqual(self._heads(stale), [("stale", f"handoff current-state revision {self.old[:12]} does not match repository HEAD "
                                                         f"{self.cur[:12]}")])
 
     def test_no_assertion_still_reports_the_missing_revision(self) -> None:
         report = self._run()
-        self.assertTrue(any(f.subject == "head" and f.message == "no expected revision recorded"
+        self.assertTrue(any(f.subject == "head" and f.message == "no supported current revision assertion (HEAD, Commit or SHA) was found"
                             for f in report.findings))
         self.assertEqual(report.exit_code(), 3)
 

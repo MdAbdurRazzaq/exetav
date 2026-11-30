@@ -32,10 +32,23 @@ _COVERAGE_LIMITS = (
     "Test results and readiness are not certified.",
 )
 
+# How to read Branch, HEAD, Commit and SHA lines (TRC-024C). Documentation only: no status, category, exit
+# code or JSON field depends on these sentences.
+_ASSERTION_NOTICE = (
+    "Supported Branch, HEAD, Commit and SHA declarations are read as current-state assertions.",
+    "A stale result is a mismatch under that convention. It does not establish that a historical "
+    "statement is necessarily false.",
+    "Missing supported assertions do not establish that the handoff contains no narrative metadata.",
+    "Unknown means insufficient verification, not a false factual assertion.",
+    "Establish which repository state is authoritative before changing branches or revisions.",
+)
+
 _NEXT_STEPS_BY_STATUS = {
-    "stale": "Resolve every `stale` finding before relying on the handoff.",
+    "stale": ("Review which state is authoritative for each `stale` finding, then resolve it. A stale result "
+              "is a mismatch with a current-state assertion; it does not show that a historical statement is false."),
     "rejected": "Fix or remove `rejected` references; they were deliberately not followed.",
-    "unknown": "Review `unknown` items manually; this tool could not establish them.",
+    "unknown": ("Review `unknown` items manually. Unknown means this tool could not verify them, "
+                "not that they are false."),
     "agent_reported": "Treat `agent_reported` items as the author's claims. Verify them independently.",
 }
 
@@ -213,6 +226,10 @@ def to_markdown(report: PreflightReport) -> str:
     lines.append("")
     lines.append("Coverage notice:")
     for item in _COVERAGE_LIMITS:
+        lines.append(f"- {item}")
+    lines.append("")
+    lines.append("Assertion notice:")
+    for item in _ASSERTION_NOTICE:
         lines.append(f"- {item}")
     lines.append("")
 

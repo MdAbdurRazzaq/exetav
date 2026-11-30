@@ -301,9 +301,9 @@ class Contradictions(unittest.TestCase):
 
     def test_an_unreadable_line_alone_leaves_the_result_unknown(self) -> None:
         report = self.assertExit(f"Branch:\nHEAD: {self.head}\n", 3)
-        self.assertTrue(any(f.message == "no expected branch recorded" for f in report.findings))
+        self.assertTrue(any(f.message == "no supported current branch assertion (Branch:) was found" for f in report.findings))
         report = self.assertExit("Branch: main\nHEAD: `\n", 3)
-        self.assertTrue(any(f.message == "no expected revision recorded" for f in report.findings))
+        self.assertTrue(any(f.message == "no supported current revision assertion (HEAD, Commit or SHA) was found" for f in report.findings))
 
     def test_a_contradiction_wins_over_unreadable_metadata(self) -> None:
         self.assertExit(f"Branch:\nBranch: `other`\nHEAD: {self.head}\n", 1)

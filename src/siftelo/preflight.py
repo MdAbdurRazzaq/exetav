@@ -208,8 +208,11 @@ def _check_repository(report: PreflightReport, root: Path, handoff: HandoffDocum
             seen_revisions.add(assertion.value)
             expected_heads.append(("handoff", assertion.value, f"handoff:{assertion.line}"))
     if not expected_heads:
-        findings.append(Finding("unknown", "repository", "head", "no expected revision recorded",
-                                "handoff", "Add a 'HEAD: <sha>' line or a manifest expected_head."))
+        findings.append(Finding("unknown", "repository", "head",
+                                "no supported current revision assertion (HEAD, Commit or SHA) was found",
+                                "handoff", "Add a 'HEAD: <sha>' line or a manifest expected_head if the current "
+                                           "revision should be checked. This does not establish that the handoff "
+                                           "has no revision metadata; unsupported wording is not read."))
     for source, expected, evidence in expected_heads:
         if repo.head is None:
             findings.append(Finding("unknown", "repository", "head", "HEAD could not be resolved",
@@ -220,8 +223,12 @@ def _check_repository(report: PreflightReport, root: Path, handoff: HandoffDocum
                                     evidence))
         else:
             findings.append(Finding("stale", "repository", "head",
-                                    f"{source} expects {expected[:12]} but HEAD is {repo.head[:12]}",
-                                    evidence, "Re-read the handoff against the current HEAD before continuing."))
+                                    f"{source} current-state revision {expected[:12]} does not match repository "
+                                    f"HEAD {repo.head[:12]}",
+                                    evidence, "Establish which revision is authoritative before changing "
+                                               "anything. A mismatch shows the two disagree; it does not show "
+                                               "which one is correct. Then correct the handoff or the repository "
+                                               "and re-run preflight."))
 
     # Each explicit source is checked independently against the repository, as HEAD is above. Every distinct
     # handoff `Branch:` value is checked on its own, so the result cannot depend on which line comes first
@@ -236,21 +243,30 @@ def _check_repository(report: PreflightReport, root: Path, handoff: HandoffDocum
             seen_branches.add(assertion.value)
             branch_sources.append(("handoff", assertion.value, f"handoff:{assertion.line}"))
     if not branch_sources:
-        findings.append(Finding("unknown", "repository", "branch", "no expected branch recorded",
-                                "handoff", "Add a 'Branch: <name>' line or a manifest expected_branch."))
+        findings.append(Finding("unknown", "repository", "branch",
+                                "no supported current branch assertion (Branch:) was found",
+                                "handoff", "Add a 'Branch: <name>' line or a manifest expected_branch if the current "
+                                           "branch should be checked. This does not establish that the handoff "
+                                           "has no branch metadata; unsupported wording is not read."))
     for source, expected_branch, evidence in branch_sources:
         if repo.branch is None:
             findings.append(Finding("unknown", "repository", "branch",
-                                    f"current branch is unresolved (HEAD is detached); {source} expects {expected_branch!r}",
-                                    evidence, "Check out the expected branch or record the detached state."))
+                                    f"current branch is unresolved (HEAD is detached); {source} states current "
+                                    f"branch {expected_branch!r}",
+                                    evidence, "Review whether the stated branch or the detached state is "
+                                              "authoritative before changing anything. Unknown means this check "
+                                              "could not verify the branch; it does not mean the statement is false."))
         elif repo.branch == expected_branch:
             findings.append(Finding("verified_metadata", "repository", "branch",
                                     f"{source} branch {expected_branch!r} matches current branch {repo.branch!r}",
                                     evidence))
         else:
             findings.append(Finding("stale", "repository", "branch",
-                                    f"{source} expects branch {expected_branch!r} but current branch is {repo.branch!r}",
-                                    evidence, "Switch to the expected branch manually, then re-run preflight."))
+                                    f"{source} current-state branch {expected_branch!r} does not match current "
+                                    f"branch {repo.branch!r}",
+                                    evidence, "Review which branch is authoritative for this handoff before "
+                                              "changing branches. A mismatch shows the two disagree; it does not "
+                                              "show which one is correct. Then re-run preflight."))
 
     if not repo.status_inspected:
         reason = repo.status_skip_reason or "working-tree status unavailable"

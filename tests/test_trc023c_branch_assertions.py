@@ -165,7 +165,7 @@ class EquivalentDuplicates(_Base):
         self.assertEqual([f.evidence for f in ok.findings if f.subject == "branch"], ["handoff:1"])
         self.assertEqual(self._branch_warnings(ok), [])
         stale = self._run("other")
-        self.assertEqual(self._branch(stale), [("stale", "handoff expects branch 'other' but current branch is 'main'")])
+        self.assertEqual(self._branch(stale), [("stale", "handoff current-state branch 'other' does not match current branch 'main'")])
 
 
 class ManifestIsStillChecked(_Base):
@@ -184,7 +184,7 @@ class ManifestIsStillChecked(_Base):
         manifest = {"schema_version": 1, "repository": {"expected_branch": "other"}}
         report = self._run("main", "main", manifest=manifest)
         self.assertEqual(report.exit_code(), 1)
-        self.assertTrue(any(f.status == "stale" and f.message.startswith("manifest expects branch")
+        self.assertTrue(any(f.status == "stale" and f.message.startswith("manifest current-state branch")
                             for f in report.findings))
 
     def test_manifest_and_handoff_agree(self) -> None:
@@ -248,12 +248,12 @@ class ConservativeBoundaries(_Base):
             self.assertEqual(report.exit_code(), 1, text)
         write(self.repo, "handoff.md", f"Branch: ''\nHEAD: {self.head}\n")
         report = preflight.run_preflight(self.repo, "handoff.md")
-        self.assertTrue(any(f.message == "no expected branch recorded" for f in report.findings))
+        self.assertTrue(any(f.message == "no supported current branch assertion (Branch:) was found" for f in report.findings))
         self.assertEqual(report.exit_code(), 3)
 
     def test_no_branch_assertion_still_reports_unknown(self) -> None:
         report = self._run()
-        self.assertTrue(any(f.subject == "branch" and f.message == "no expected branch recorded"
+        self.assertTrue(any(f.subject == "branch" and f.message == "no supported current branch assertion (Branch:) was found"
                             for f in report.findings))
         self.assertEqual(report.exit_code(), 3)
 

@@ -69,7 +69,7 @@ class PreflightCases(unittest.TestCase):
         h = self._handoff(handoff_text("feature/x", old))
         report = preflight.run_preflight(self.repo, h)
         stale = [f for f in report.findings if f.status == "stale" and f.category == "repository"]
-        self.assertTrue(any("expects" in f.message and "HEAD is" in f.message for f in stale))
+        self.assertTrue(any("current-state revision" in f.message and "does not match repository HEAD" in f.message for f in stale))
         self.assertEqual(report.exit_code(), 1)
 
     # 3. wrong branch
