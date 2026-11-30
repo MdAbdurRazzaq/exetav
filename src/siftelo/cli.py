@@ -20,6 +20,7 @@ from pathlib import Path
 from . import __version__
 from .preflight import run_preflight
 from .report import to_json, to_markdown
+from .template import render_template
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -27,7 +28,8 @@ def build_parser() -> argparse.ArgumentParser:
         prog="siftelo",
         description="Read-only check of whether a Markdown handoff still matches the repository.",
         epilog="Exit codes: 0 no contradiction (not verified readiness), 1 contradiction, "
-               "2 input error, 3 review required.",
+               "2 input error, 3 review required. "
+               "`siftelo template` prints an unfilled handoff template to stdout (it checks nothing).",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("--project-root", required=True, type=Path,
@@ -47,7 +49,22 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def build_template_parser() -> argparse.ArgumentParser:
+    # `siftelo template` takes no arguments. Any argument (including --format, --project-root or --handoff)
+    # is refused with exit 2, so the template command cannot be combined with a check.
+    return argparse.ArgumentParser(
+        prog="siftelo template",
+        description="Print an unfilled Markdown handoff template to stdout. It reads nothing and checks nothing; "
+                    "the author completes every value. Writing it to a file is done by shell redirection.",
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
+    raw = sys.argv[1:] if argv is None else list(argv)
+    if raw and raw[0] == "template":
+        build_template_parser().parse_args(raw[1:])
+        sys.stdout.write(render_template())
+        return 0
     args = build_parser().parse_args(argv)
     report = run_preflight(args.project_root, args.handoff, args.manifest,
                            allow_external_git_metadata=args.allow_external_git_metadata)

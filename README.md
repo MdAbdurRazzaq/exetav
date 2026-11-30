@@ -23,9 +23,10 @@ and its files (`siftelo-0.2.0-...`) are not a published release. Since 0.1.0 it 
 when Git cannot report where its metadata lives, an `unknown` result instead of a crash when the operating system
 refuses access to Git metadata, evidence or referenced files, every `HEAD:`/`Commit:`/`SHA:` and `Branch:` line
 checked on its own, decorated metadata (a bold key or a backtick-quoted value) read instead of silently ignored, and a Markdown
-coverage notice. The proposed release notes, including every consumer-visible change, are in
-`beta/RELEASE-NOTES-0.2.0.md`. This candidate has been tested on Windows 11 only; see "Tested and untested" for
-what has and has not been run.
+coverage notice, and the optional `siftelo template` command. The proposed release notes, including every
+consumer-visible change, are in `beta/RELEASE-NOTES-0.2.0.md`. Independent reviewers have validated the exact
+candidate source distribution on Linux and Windows. Hosted CI for this candidate has not been run or authorised;
+see "Tested and untested" for what has and has not been run.
 
 **Not a sandbox.** Siftelo reduces specific risks it has tested. It does not make an untrusted
 repository safe to open, and a result is not a security decision or an approval.
@@ -83,6 +84,18 @@ siftelo --project-root <repo> --handoff <handoff.md> [--manifest <manifest.json>
 
 Both output formats carry a `readiness` object with `verified_readiness: false` and
 `authorizes_actions: false`. Siftelo does not certify readiness and does not authorise an action.
+
+### Starter template (optional)
+
+```powershell
+siftelo template > handoff.md
+```
+
+`siftelo template` prints an unfilled Markdown handoff template to stdout, using the existing supported grammar.
+It reads no repository, runs no subprocess and makes no network call. Its Branch and HEAD lines are empty, so a
+copy you do not complete is reported as `review_required` (exit 3), never as verified. Generating the template
+does not mean that anything was checked. The template is not a required format; see `beta/STRUCTURED-HANDOFF.md`.
+It accepts no arguments: any argument is refused with exit 2.
 
 ## Statuses
 
