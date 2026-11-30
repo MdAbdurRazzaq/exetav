@@ -163,7 +163,7 @@ kept unchanged; the 0.2.0 candidate is listed after them.
   and 3.13. Each of the six jobs ran 227 tests and passed, and each ran the offline install and the eight CLI
   demonstration checks.
 
-- **0.2.0 release candidate (unpublished), Windows 11, Python 3.13.3, Git 2.52.0:** 436 tests: 431 passed and 5 were
+- **0.2.0 release candidate (unpublished), Windows 11, Python 3.13.3, Git 2.52.0:** 465 tests: 460 passed and 5 were
   skipped (the POSIX permission-bit tests, which need a POSIX system), 0 failures, on the
   local machine. Local wheel and source-distribution build, offline installation and the synthetic demonstrations
   were run on the same machine. **Not run for this candidate:** Linux, macOS, other Python versions, Git versions
@@ -212,7 +212,7 @@ Standard `unittest`, using temporary synthetic Git repositories:
 python -m unittest discover -s tests
 ```
 
-The suite contains 436 tests. Tests that need one platform are skipped on the other. On the Windows 11 machine
+The suite contains 465 tests. Tests that need one platform are skipped on the other. On the Windows 11 machine
 used for the candidate, 5 POSIX permission-bit tests are skipped and the 4 tests that remove access with a Windows
 ACL run. On Linux, one older Windows-specific test and the 4 ACL tests are skipped, and the POSIX permission tests
 run (measured on Linux only for the preceding candidate; see "Tested and untested"). The permission tests are skipped

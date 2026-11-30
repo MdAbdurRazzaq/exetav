@@ -1,0 +1,21 @@
+# Siftelo 0.2.0: owner checklist before publication
+
+Status: **all items below are pending.** None of them has been verified or approved by this work. The candidate
+is not published. Nothing here has been pushed, tagged, released, uploaded to PyPI, or announced. Each item moves to
+done only when the owner has verified it or approved it in writing.
+
+| # | Item | Status | What is known now | What the owner must do |
+|---|---|---|---|---|
+| 1 | Trademark and name clearance (`LIMITATIONS.md` L-02) | **Pending** | Preliminary GitHub, PyPI and npm checks found no obvious conflict. A basic EUIPO word search was not a clearance. | Obtain a clearance review of the name `siftelo` for the intended jurisdictions, and record the result. |
+| 2 | Private vulnerability reporting (L-14, `SECURITY.md`) | **Pending** | The GitHub reporting endpoint was not verified; an earlier check returned 404. | Enable private vulnerability reporting on the repository, submit a test report, and confirm it arrives privately. |
+| 3 | Review of pinned GitHub Actions (L-21, `.github/workflows/ci-manual-validation.yml`) | **Pending** | Actions are pinned to full commit SHAs (checkout v7.0.1, setup-python v7.1.0). Their bundled code was inspected statically, not built or run. | Review the pinned action code at those commits, and approve or change the pins. |
+| 4 | Authorised hosted CI validation | **Pending** | The manual workflow has not been run for the 0.2.0 candidate. The 0.1.0 hosted runs are historical. | Authorise a manual run of the workflow for this candidate. Record the run ID and the six job results. |
+| 5 | Final release approval | **Pending** | The candidate is validated locally and by independent reviewers, as recorded in the evidence bundle. Publication, tagging, PyPI upload and any public announcement are not approved. | Decide whether to publish. Do not publish until items 1 to 4 are resolved or accepted in writing. |
+
+## Notes for the owner
+
+- Do not name or describe any private trial project in public release material without your approval. The public
+  release notes do not do so.
+- The published 0.1.0 files are preserved. Do not mix 0.1.0 and 0.2.0 files or their checksums.
+- Version naming (L-22) is an open owner decision: the candidate uses the plain number `0.2.0`, with no pre-release
+  suffix.

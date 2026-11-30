@@ -18,9 +18,9 @@ not the candidate wheel unless its SHA-256 matches the candidate `SHA256SUMS.txt
 | Operating system | Windows 11 and Linux (independent review) | Windows and Linux | macOS (not run) |
 | Dependencies | none | standard library only | none |
 
-Tested results are in the README ("Tested and untested"). The Linux results come from independent reviews of earlier
-candidates (TRC-014 and TRC-023C); they were not produced in this workspace, and the 0.2.0 candidate itself has not
-been run on Linux.
+Tested results are in the README ("Tested and untested"). The exact 0.2.0 candidate source distribution has passed
+independent validation on Linux and on Windows, as reported to the owner; that evidence is not produced in this
+workspace. Earlier Linux results (TRC-014 and TRC-023C) were for earlier candidates.
 
 Siftelo uses only the Python standard library. Nothing is downloaded at run time.
 
@@ -119,6 +119,15 @@ python -m siftelo --project-root <path-to-repo> --handoff <handoff.md>
 
 Then run the synthetic demonstration in `beta/QUICKSTART.md`. The demonstration exit codes (3, and 1 for the
 stale build) are the expected results.
+
+To start a handoff, print the unfilled template. It checks nothing, and an unfilled copy is review required:
+
+```powershell
+.venv\Scripts\siftelo.exe template > handoff.md
+```
+
+The template command takes no arguments. Complete the file, then run `siftelo` on it. See
+`beta/STRUCTURED-HANDOFF.md` for the supported grammar.
 
 ## 7. Uninstall
 

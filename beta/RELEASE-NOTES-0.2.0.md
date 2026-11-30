@@ -87,6 +87,37 @@ and narrative text and code blocks are still never read.
   assertions, notation, escaping), and an expanded `beta/LIMITATIONS.md`.
 * The test fixtures no longer depend on the machine's Git configuration or inherited `GIT_*` variables.
 
+### 8. Report wording for current-state assertions
+
+Supported `Branch:`, `HEAD:`, `Commit:` and `SHA:` declarations are described as **current-state assertions**. A
+`stale` result is a mismatch under that convention: the handoff and the repository disagree, and the report does not
+say which one is correct. It does not establish that a historical statement is false. Missing supported assertions
+do not establish that the handoff contains no narrative metadata. `unknown` means insufficient verification, not a
+false statement. Stale suggestions are review-first: establish which repository state is authoritative before
+changing a branch or a revision. The earlier "switch to the expected branch" and "re-read against HEAD" guidance is
+replaced. The Markdown report carries a static "Assertion notice" block that states this. No status, category, exit
+code or JSON field changed, and the schema version stays 3.
+
+Historical context is still not inferred. A `Commit:` line under a heading such as "Historical milestone" is still a
+current-state assertion (exit 1 if it differs), and a trailing word such as "(historical)" is not read.
+
+### 9. Structured handoff guidance and the optional `siftelo template` command (SIF-B10)
+
+* `beta/STRUCTURED-HANDOFF.md` is guidance, not a required format. It separates current repository assertions,
+  historical revisions, evidence references, agent-reported test results, and blockers and approvals, and gives a
+  copyable handoff example and an optional manifest example. It uses only the existing grammar and manifest schema.
+  Nothing in it generates a handoff automatically.
+* `siftelo template` prints a deterministic, unfilled Markdown handoff template to stdout. It reads no repository,
+  runs no subprocess and makes no network call. Its Branch and HEAD lines are empty, so an unfilled copy is exit 3,
+  never verified. The command takes no arguments; any argument is refused with exit 2. Existing check invocations
+  are unchanged. Exit 0 from `siftelo template` means only that the text was printed.
+
+### 10. Dirty-state values for testing handoffs
+
+Documented precisely in `beta/STRUCTURED-HANDOFF.md`, section 4: an inspected clean tree is `dirty: false`, an
+inspected dirty tree is `dirty: true`, and an uninspected tree is `dirty: null`. A detached HEAD does not change the
+dirty value; it affects branch verification separately. This restates the rules of section 1 and changes no output.
+
 ## Consumer-visible behaviour changes (summary)
 
 | Situation | 0.1.0 | 0.2.0 |
@@ -100,17 +131,23 @@ and narrative text and code blocks are still never read.
 | ``Branch: `other` ``, `**Branch:** other`, `` HEAD: `deadbee` `` | ignored, exit 0 possible | read and checked; exit 1 on a contradiction |
 | `Branch:` with an empty value, or a malformed decorated line | ignored | one `unknown` warning, exit 3 at best |
 | `*Branch: main` (star bullet without a space) | read as a bullet | one `unknown` warning that it was not read |
+| Wording of `stale`, missing-assertion and detached-HEAD findings | earlier wording | reworded as in section 8; statuses, categories and exit codes unchanged |
+| Markdown report | no assertion notice | adds an "Assertion notice" block after the coverage notice |
+| `siftelo template` | not a command (usage error) | prints an unfilled template, exit 0; any argument exits 2 |
 
 A handoff that was reported clean (exit 0) only because a decorated line was ignored can now report exit 1 or 3.
 That is the intended correction.
 
 ## Known limitations that remain
 
-* **Platforms.** This candidate has been run on Windows 11 (Python 3.13.3, Git 2.52.0) only. The preceding candidate
-  (TRC-023C) passed an independent Linux run (Python 3.13.5, Git 2.47.3, unprivileged user, including the five POSIX
-  permission tests); the 0.2.0 candidate itself has not been run on Linux. macOS, Python 3.11 and 3.12 on a local
-  machine, Git versions other than those two, the 2.32 floor and GitHub-hosted runners have not been run for this
-  candidate.
+* **Platforms.** The exact 0.2.0 candidate source distribution passed independent validation on Linux and on
+  Windows. Windows 11 (Python 3.13.3, Git 2.52.0) was also tested locally. macOS, Python 3.11 and 3.12 on a local
+  machine, Git versions other than those tested, the 2.32 floor and GitHub-hosted runners have not been run for this
+  candidate. The hosted CI workflow is manual-only and has not been authorised or run for this candidate.
+* **Windows path readability in Markdown.** A backslash that would combine with the next characters into an escape is
+  shown as `\`, so `C:
+ew` reads as `C:\new`. The escaping protects terminal and Markdown output and is kept;
+  the change is deferred (`beta/LIMITATIONS.md`, L-26).
 * **Windows CRLF checkouts.** Siftelo ignores system and global Git configuration, so a checkout that Git converted
   from LF to CRLF can be listed as modified while plain `git status` says clean. It is reported, never hidden. A
   repository-local `core.autocrlf` or a `.gitattributes` gives a machine-independent answer.
@@ -126,7 +163,8 @@ That is the intended correction.
 
 ## Tested and not tested
 
-Tested on Windows 11: the full unit suite (436 tests, 5 POSIX-only tests skipped), the same suite inside the extracted
+Tested on Windows 11: the full unit suite (465 tests, 5 POSIX-only tests skipped), the same suite inside the extracted
 source distribution, a reproducible wheel build, an offline install into a new virtual environment, all four exit
-codes, and the synthetic demonstrations. Not tested: everything under "Platforms" above. Siftelo has no security
-certification and none is claimed.
+codes, and the synthetic demonstrations. Independent validation of the exact candidate source distribution on Linux
+and on Windows has passed, as reported to the owner; the reviewer's evidence is held outside this repository.
+Not tested: everything under "Platforms" above. Siftelo has no security certification and none is claimed.
