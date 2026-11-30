@@ -14,8 +14,8 @@ Write each kind of statement under its own heading so a reader (or a reviewer) c
 | Current repository assertions | `Branch:`, `HEAD:`, `Commit:` or `SHA:` lines | Read as **current-state** assertions and compared with the repository. A mismatch is `stale`. |
 | Historical revisions | Prose, or `Previous HEAD:` lines | **Not read** as assertions. Never compared, never used to decide anything. |
 | Evidence references | `[label](relative/path)` links and backticked paths under `## Evidence` | Each path is checked: present, hashed if a manifest gives a hash, or `stale` / `rejected` when it cannot be used. |
-| Agent-reported test results | Sentences that say tests passed | Recorded as `agent_reported` claims. Never treated as verified. |
-| Outstanding blockers and approvals | `Blocked:` / `Blocker:` lines and `Pending approval:` lines | Recorded as `unknown` (blockers and approvals still open). Never treated as resolved. |
+| Agent-reported test results | Only sentences that match the recognised test-success pattern (a test, check or CI word followed closely by a pass-type word, such as "the unit tests passed") | Recorded as `agent_reported` claims. Never treated as verified and never re-run. Other narrative results are not parsed and produce no finding. |
+| Outstanding blockers and approvals | `Blocked:` / `Blocker:` lines (blockers) and `Pending approval:` lines (approvals) | A blocker is `agent_reported`: the author's statement, not verified and never resolved here. A pending approval is `unknown`: open and not granted. A manifest approval recorded as `pending` is `unknown`; one recorded as granted is `agent_reported` and is not an authorisation. |
 
 ## 2. Copyable example
 
@@ -107,6 +107,9 @@ Recognised (read as current-state assertions):
 - `Branch: <name>`, `HEAD: <hex>`, `Commit: <hex>`, `SHA: <hex>`, at the start of a line, optionally bold, in a list
   item or a blockquote, with an optional backticked value. Revisions are 7 to 40 hex characters.
 - Anything after the value, such as `(current)`, is not read.
+- Test-success sentences: a test, check or CI word followed closely by a pass-type word. These become `agent_reported`
+  claims. Siftelo does not parse other narrative results, such as "all green" or "reviewed by a colleague", and
+  produces no finding for them.
 
 Unsupported (not read as assertions, and never inferred to be one):
 

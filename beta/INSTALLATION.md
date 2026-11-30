@@ -13,14 +13,15 @@ not the candidate wheel unless its SHA-256 matches the candidate `SHA256SUMS.txt
 
 | requirement | tested | declared or designed for | not tested |
 |---|---|---|---|
-| Python | 3.13.3 (Windows 11); 3.13.5 (Linux, independent review); 3.11, 3.12 and 3.13 on GitHub-hosted Windows and Ubuntu runners | `>=3.11` (declared) | 3.11 and 3.12 on a local machine (hosted only) |
-| Git | 2.52.0 (Windows 11); 2.47.3 (Linux, independent review) | 2.32 or newer (design target; the trust boundary relies on features from 2.32) | every other version, including the 2.32 floor |
-| Operating system | Windows 11 and Linux (independent review) | Windows and Linux | macOS (not run) |
+| Python | 0.2.0 candidate: 3.13.3 (Windows 11, agent-reported); 3.13.5 (Linux, independent review). 0.1.0 history only: 3.11, 3.12 and 3.13 on GitHub-hosted Windows and Ubuntu runners | `>=3.11` (declared) | 0.2.0 on 3.11 and 3.12; 0.2.0 on GitHub-hosted runners (not run) |
+| Git | 2.52.0 (Windows 11, agent-reported); 2.47.3 (Linux, independent review) | 2.32 or newer (design target; the trust boundary relies on features from 2.32) | every other version, including the 2.32 floor |
+| Operating system | Windows 11 (agent-reported) and Linux (independent review) | Windows and Linux | macOS (not run) |
 | Dependencies | none | standard library only | none |
 
-Tested results are in the README ("Tested and untested"). The exact 0.2.0 candidate source distribution has passed
-independent validation on Linux and on Windows, as reported to the owner; that evidence is not produced in this
-workspace. Earlier Linux results (TRC-014 and TRC-023C) were for earlier candidates.
+Tested results are in the README ("Tested and untested"). For the 0.2.0 candidate source distribution, the Linux
+result is an independent review (465 tests discovered, 460 passed, 5 Windows-only skips, 0 failures), and the Windows
+11 result is agent-reported from this workspace (465 discovered, 460 passed, 5 POSIX-only skips). Hosted CI has not
+been run for this candidate. Earlier Linux results (TRC-014 and TRC-023C) and hosted runs were for earlier releases.
 
 Siftelo uses only the Python standard library. Nothing is downloaded at run time.
 
@@ -120,13 +121,10 @@ python -m siftelo --project-root <path-to-repo> --handoff <handoff.md>
 Then run the synthetic demonstration in `beta/QUICKSTART.md`. The demonstration exit codes (3, and 1 for the
 stale build) are the expected results.
 
-To start a handoff, print the unfilled template. It checks nothing, and an unfilled copy is review required:
-
-```powershell
-.venv\Scripts\siftelo.exe template > handoff.md
-```
-
-The template command takes no arguments. Complete the file, then run `siftelo` on it. See
+To start a handoff, create a new file from the unfilled template. The template checks nothing, and an unfilled copy
+is review required under normal valid verification conditions. The command accepts only `-h` and `--help`; any other
+argument is refused with exit 2. The safe creation commands (no overwrite, UTF-8 without a byte-order mark) are in
+`README.md` under "Starter template". Complete the file, then run `siftelo` on it. See
 `beta/STRUCTURED-HANDOFF.md` for the supported grammar.
 
 ## 7. Uninstall

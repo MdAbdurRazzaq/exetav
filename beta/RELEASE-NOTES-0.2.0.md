@@ -109,7 +109,7 @@ current-state assertion (exit 1 if it differs), and a trailing word such as "(hi
   Nothing in it generates a handoff automatically.
 * `siftelo template` prints a deterministic, unfilled Markdown handoff template to stdout. It reads no repository,
   runs no subprocess and makes no network call. Its Branch and HEAD lines are empty, so an unfilled copy is exit 3,
-  never verified. The command takes no arguments; any argument is refused with exit 2. Existing check invocations
+  never verified. The command accepts only `-h` and `--help`; any other argument is refused with exit 2. Existing check invocations
   are unchanged. Exit 0 from `siftelo template` means only that the text was printed.
 
 ### 10. Dirty-state values for testing handoffs
@@ -133,17 +133,19 @@ dirty value; it affects branch verification separately. This restates the rules 
 | `*Branch: main` (star bullet without a space) | read as a bullet | one `unknown` warning that it was not read |
 | Wording of `stale`, missing-assertion and detached-HEAD findings | earlier wording | reworded as in section 8; statuses, categories and exit codes unchanged |
 | Markdown report | no assertion notice | adds an "Assertion notice" block after the coverage notice |
-| `siftelo template` | not a command (usage error) | prints an unfilled template, exit 0; any argument exits 2 |
+| `siftelo template` | not a command (usage error) | prints an unfilled template, exit 0; any argument other than `-h` or `--help` exits 2 |
 
 A handoff that was reported clean (exit 0) only because a decorated line was ignored can now report exit 1 or 3.
 That is the intended correction.
 
 ## Known limitations that remain
 
-* **Platforms.** The exact 0.2.0 candidate source distribution passed independent validation on Linux and on
-  Windows. Windows 11 (Python 3.13.3, Git 2.52.0) was also tested locally. macOS, Python 3.11 and 3.12 on a local
-  machine, Git versions other than those tested, the 2.32 floor and GitHub-hosted runners have not been run for this
-  candidate. The hosted CI workflow is manual-only and has not been authorised or run for this candidate.
+* **Platforms.** For the 0.2.0 candidate source distribution, Linux (Python 3.13.5, Git 2.47.3, unprivileged account)
+  is an independent review result: 465 tests discovered, 460 passed, 5 Windows-only skips, 0 failures. Windows 11
+  (Python 3.13.3, Git 2.52.0) is agent-reported from this workspace: 465 discovered, 460 passed, 5 POSIX-only skips.
+  macOS, Python 3.11 and 3.12 on a local machine, Git versions other than those two, the 2.32 floor and GitHub-hosted
+  runners have not been run for this candidate. The hosted CI workflow is manual-only and has not been authorised or
+  run for this candidate. Hosted results in the README are for the earlier 0.1.0 release.
 * **Windows path readability in Markdown.** A backslash that would combine with the next characters into an escape is
   shown as `\`, so `C:
 ew` reads as `C:\new`. The escaping protects terminal and Markdown output and is kept;
@@ -155,16 +157,21 @@ ew` reads as `C:\new`. The escaping protects terminal and Markdown output and is
   keys). A value is read from the first token on its line. Free-form wording, double-backtick code, tables, HTML,
   stacked markers and nested constructs are not interpreted.
 * **Submodules are not inspected.** Link checks confirm existence only. Test claims are never verified.
-* **Build reproducibility.** Wheel bytes depend on the source line endings (build from an LF export). The sdist
-  archive bytes are not reproducible, although its contents are.
+* **Build reproducibility.** Wheel bytes depend on the source line endings. The candidate is built from an export made
+  with `git -c core.autocrlf=false archive`, whose text files are LF and match the committed blobs. The sdist archive
+  bytes are not reproducible, although its contents are.
 * **Not a sandbox.** See `beta/SECURITY-GUIDANCE.md`.
 * **Open owner items, unchanged by this candidate.** Trademark review of the name (L-02), private vulnerability
   reporting (L-14), and review of the pinned CI actions (L-21).
 
 ## Tested and not tested
 
-Tested on Windows 11: the full unit suite (465 tests, 5 POSIX-only tests skipped), the same suite inside the extracted
-source distribution, a reproducible wheel build, an offline install into a new virtual environment, all four exit
-codes, and the synthetic demonstrations. Independent validation of the exact candidate source distribution on Linux
-and on Windows has passed, as reported to the owner; the reviewer's evidence is held outside this repository.
+Agent-reported on Windows 11, produced in this workspace: the full unit suite (465 tests, 460 passed, 5 POSIX-only
+tests skipped), the same suite inside the extracted source distribution, a reproducible wheel build, an offline
+install into a new virtual environment, all four exit codes, and the synthetic demonstrations.
+
+Independent review on Linux (not produced in this workspace): 465 tests discovered, 460 passed, 5 Windows-only
+skips, 0 failures, in 17.306 seconds; all five POSIX permission-bit tests passed; the offline installation and the
+installed template checks passed.
+
 Not tested: everything under "Platforms" above. Siftelo has no security certification and none is claimed.

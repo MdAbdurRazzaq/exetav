@@ -5,6 +5,10 @@ results for the published release and are kept as they were.
 
 ## 1. Tested and untested
 
+Rows that name 0.1.0 describe the published release. For the 0.2.0 candidate, the independent Linux review (465 tests
+discovered, 460 passed, 5 Windows-only skips) and the agent-reported Windows 11 run (465 discovered, 460 passed, 5
+POSIX-only skips) apply. Hosted CI has not been run for this candidate.
+
 | item | status |
 |---|---|
 | Python | **Tested:** 3.13.3 on Windows 11; 3.13.5 on Linux (independent review, TRC-014A). **Tested on GitHub-hosted runners:** 3.11, 3.12 and 3.13 on Windows and Ubuntu (TRC-017, one manual run, all six jobs passed). **Not run on a local machine:** 3.11 and 3.12. |
@@ -102,7 +106,7 @@ Priority meanings:
 | L-24 | B | **New.** The JSON `schema` string and the module, command and distribution names changed (TraceCue to Siftelo). | Consumers that match them must update. | Documented in `README.md` ("Name and compatibility"). |
 | L-25 | B | **New (TRC-019).** Wheel bytes depend on the checkout's line endings. The hosted Windows wheel (CRLF checkout) differs from the Linux hosted wheel and from the LF build. The canonical release wheel is built from LF source. | A rebuild from a CRLF Windows checkout gives a different wheel hash. | Publish checksums for the canonical wheel and document the difference. A line-ending policy needs its own approval. |
 | L-26 | C | **New (TRC-024C), decision recorded.** Deferred. | Markdown output shows a backslash as `\x5c` when it would otherwise combine with the next characters into an escape. A Windows path such as `C:\new` is therefore shown as `C:\x5cnew`, which is harder to read. The escaping protects terminal and Markdown output and is kept. | Defer. A narrower change would need its own review, because it touches the escaping that protects output. JSON output is unaffected and keeps exact bytes. |
-| L-27 | C | **New (TRC-024C).** `siftelo template` prints an unfilled handoff template. It is a starter aid only. | An unfilled template is review required (exit 3). Its output is not a check and shows nothing as verified. | Keep it documented as a starter aid. Its exact text is fixed in `src/siftelo/template.py`. |
+| L-27 | C | **New (TRC-024C).** `siftelo template` prints an unfilled handoff template. It is a starter aid only. | An unfilled template is review required under normal valid verification conditions (exit 3). Its output is not a check and shows nothing as verified. | Keep it documented as a starter aid. Its exact text is fixed in `src/siftelo/template.py`. |
 
 ## 4. Not in scope
 

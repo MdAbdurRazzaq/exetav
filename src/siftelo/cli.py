@@ -50,12 +50,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def build_template_parser() -> argparse.ArgumentParser:
-    # `siftelo template` takes no arguments. Any argument (including --format, --project-root or --handoff)
-    # is refused with exit 2, so the template command cannot be combined with a check.
+    # `siftelo template` accepts only the standard help options (-h, --help). Any other argument, including
+    # --format, --project-root or --handoff, is refused with exit 2, so it cannot be combined with a check.
     return argparse.ArgumentParser(
         prog="siftelo template",
         description="Print an unfilled Markdown handoff template to stdout. It reads nothing and checks nothing; "
-                    "the author completes every value. Writing it to a file is done by shell redirection.",
+                    "the author completes every value. Accepts only -h and --help; any other argument exits 2.",
     )
 
 

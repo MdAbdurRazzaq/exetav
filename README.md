@@ -24,8 +24,10 @@ when Git cannot report where its metadata lives, an `unknown` result instead of 
 refuses access to Git metadata, evidence or referenced files, every `HEAD:`/`Commit:`/`SHA:` and `Branch:` line
 checked on its own, decorated metadata (a bold key or a backtick-quoted value) read instead of silently ignored, and a Markdown
 coverage notice, and the optional `siftelo template` command. The proposed release notes, including every
-consumer-visible change, are in `beta/RELEASE-NOTES-0.2.0.md`. Independent reviewers have validated the exact
-candidate source distribution on Linux and Windows. Hosted CI for this candidate has not been run or authorised;
+consumer-visible change, are in `beta/RELEASE-NOTES-0.2.0.md`. The exact candidate source distribution was
+independently reviewed on Linux (465 tests discovered, 460 passed, 5 Windows-only skips, 0 failures) and was
+agent-reported on Windows 11 in this workspace (465 discovered, 460 passed, 5 POSIX-only skips). Hosted CI for this
+candidate has not been run or authorised;
 see "Tested and untested" for what has and has not been run.
 
 **Not a sandbox.** Siftelo reduces specific risks it has tested. It does not make an untrusted
@@ -87,15 +89,33 @@ Both output formats carry a `readiness` object with `verified_readiness: false` 
 
 ### Starter template (optional)
 
+`siftelo template` prints an unfilled Markdown handoff template to stdout, using the existing supported grammar.
+It reads no repository, runs no subprocess and makes no network call. Its Branch and HEAD values are empty. An
+unfilled copy is review required under normal valid verification conditions (exit 3, with `unknown` findings). It is
+never reported as verified. Generating the template does not mean that anything was checked. It is not a required
+format; see `beta/STRUCTURED-HANDOFF.md`.
+
+The command accepts only the standard help options, `-h` and `--help`. Any other argument, such as `--format` or
+`--project-root`, is refused with exit 2.
+
+Create a new handoff file without overwriting an existing one. PowerShell (Windows PowerShell 5.1 or PowerShell 7).
+This writes UTF-8 without a byte-order mark, and it fails if `handoff.md` already exists. If `siftelo` is not on
+`PATH`, use the full path to `siftelo.exe` in the virtual environment:
+
 ```powershell
-siftelo template > handoff.md
+$path = Join-Path (Get-Location) 'handoff.md'
+$text = (siftelo template) -join "`n"
+$bytes = (New-Object System.Text.UTF8Encoding $false).GetBytes($text + "`n")
+$file = [System.IO.File]::Open($path, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
+try { $file.Write($bytes, 0, $bytes.Length) } finally { $file.Dispose() }
 ```
 
-`siftelo template` prints an unfilled Markdown handoff template to stdout, using the existing supported grammar.
-It reads no repository, runs no subprocess and makes no network call. Its Branch and HEAD lines are empty, so a
-copy you do not complete is reported as `review_required` (exit 3), never as verified. Generating the template
-does not mean that anything was checked. The template is not a required format; see `beta/STRUCTURED-HANDOFF.md`.
-It accepts no arguments: any argument is refused with exit 2.
+Linux and macOS (bash). `noclobber` makes the redirection fail if `handoff.md` already exists:
+
+```bash
+set -o noclobber
+siftelo template > handoff.md
+```
 
 ## Statuses
 
@@ -149,9 +169,9 @@ identifiers in reports and test comments are kept as references.
 
 | item | status |
 |---|---|
-| Python | 3.11, 3.12 and 3.13: **tested on GitHub-hosted runners** (Windows and Ubuntu; all six jobs passed). 3.13.3 (Windows 11) and 3.13.5 (Linux, independent review) locally. |
-| Git | 2.52.0 (Windows 11) and 2.47.3 (Linux): **tested**. Hosted runners used Git 2.56.1. The 2.32 minimum is a design target, **untested**. |
-| Operating systems | Windows 11 locally and Windows on GitHub-hosted runners: **tested**. Linux: **tested** on Ubuntu runners and by independent review. macOS: **not run**. |
+| Python | 0.2.0 candidate: 3.13.3 (Windows 11, agent-reported) and 3.13.5 (Linux, independent review). Other Python versions: **not run** for this candidate. 3.11, 3.12 and 3.13 on GitHub-hosted runners: **0.1.0 history only**. |
+| Git | 0.2.0 candidate: 2.52.0 (Windows 11, agent-reported) and 2.47.3 (Linux, independent review). Hosted runners used Git 2.56.1 for 0.1.0 history. The 2.32 minimum is a design target, **untested**. |
+| Operating systems | 0.2.0 candidate: Windows 11 (agent-reported) and Linux (independent review). macOS: **not run**. Ubuntu and Windows GitHub-hosted runners: **0.1.0 history only**. |
 
 Test results by platform. The first three lines are historical results for the **published 0.1.0 release** and are
 kept unchanged; the 0.2.0 candidate is listed after them.
@@ -159,15 +179,19 @@ kept unchanged; the 0.2.0 candidate is listed after them.
 - Windows 11, Python 3.13.3, Git 2.52.0: 227 tests, all passed.
 - Linux, Python 3.13.5, Git 2.47.3 (independent review, TRC-014A): 226 passed, 1 skipped (a
   Windows-specific test), 0 failures.
-- GitHub-hosted runs (manual run 45613575986 on commit `a83d15d`, TRC-017): Ubuntu and Windows, Python 3.11, 3.12
+- GitHub-hosted runs, **0.1.0 history only; not a result for the 0.2.0 candidate** (manual run 45613575986 on commit `a83d15d`, TRC-017): Ubuntu and Windows, Python 3.11, 3.12
   and 3.13. Each of the six jobs ran 227 tests and passed, and each ran the offline install and the eight CLI
   demonstration checks.
 
-- **0.2.0 release candidate (unpublished), Windows 11, Python 3.13.3, Git 2.52.0:** 465 tests: 460 passed and 5 were
-  skipped (the POSIX permission-bit tests, which need a POSIX system), 0 failures, on the
-  local machine. Local wheel and source-distribution build, offline installation and the synthetic demonstrations
-  were run on the same machine. **Not run for this candidate:** Linux, macOS, other Python versions, Git versions
-  other than 2.52.0, and GitHub-hosted runners.
+- **0.2.0 release candidate (unpublished), Windows 11, Python 3.13.3, Git 2.52.0 (agent-reported, produced in this
+  workspace):** 465 tests: 460 passed and 5 were skipped (the POSIX permission-bit tests, which need a POSIX system),
+  0 failures. The local wheel and source-distribution build, offline installation and synthetic demonstrations were
+  also run here. **Not run for this candidate here:** macOS, other Python versions, other Git versions, and
+  GitHub-hosted runners.
+- **0.2.0 release candidate (unpublished), Linux, Python 3.13.5, Git 2.47.3, unprivileged account (independent review,
+  not produced in this workspace):** 465 tests discovered, 460 passed, 5 Windows-only skips, 0 failures, in 17.306
+  seconds. All five POSIX permission-bit tests passed. The reviewer also confirmed the offline installation and the
+  installed template checks.
 - **Preceding candidate (TRC-023C, version string 0.1.0, 399 tests), Linux, Python 3.13.5, Git 2.47.3, unprivileged
   user (independent review, not produced in this workspace):** 394 passed, 5 Windows-specific tests skipped, 0
   failures; the five POSIX permission-bit tests passed and the wheel installed offline. This is evidence for the
