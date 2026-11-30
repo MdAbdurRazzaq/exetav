@@ -101,6 +101,8 @@ Priority meanings:
 | L-23 | B | **New.** Source distribution archive bytes are not reproducible (member contents and names are). | A gzip timestamp and generated metadata carry build time. | Accept and report the content hash, as TRC-013 recommended. |
 | L-24 | B | **New.** The JSON `schema` string and the module, command and distribution names changed (TraceCue to Siftelo). | Consumers that match them must update. | Documented in `README.md` ("Name and compatibility"). |
 | L-25 | B | **New (TRC-019).** Wheel bytes depend on the checkout's line endings. The hosted Windows wheel (CRLF checkout) differs from the Linux hosted wheel and from the LF build. The canonical release wheel is built from LF source. | A rebuild from a CRLF Windows checkout gives a different wheel hash. | Publish checksums for the canonical wheel and document the difference. A line-ending policy needs its own approval. |
+| L-26 | C | **New (TRC-024C), decision recorded.** Deferred. | Markdown output shows a backslash as `\x5c` when it would otherwise combine with the next characters into an escape. A Windows path such as `C:\new` is therefore shown as `C:\x5cnew`, which is harder to read. The escaping protects terminal and Markdown output and is kept. | Defer. A narrower change would need its own review, because it touches the escaping that protects output. JSON output is unaffected and keeps exact bytes. |
+| L-27 | C | **New (TRC-024C).** `siftelo template` prints an unfilled handoff template. It is a starter aid only. | An unfilled template is review required (exit 3). Its output is not a check and shows nothing as verified. | Keep it documented as a starter aid. Its exact text is fixed in `src/siftelo/template.py`. |
 
 ## 4. Not in scope
 
