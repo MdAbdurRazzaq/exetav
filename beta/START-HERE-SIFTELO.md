@@ -1,8 +1,8 @@
-# Start here: Siftelo 0.2.0 release candidate
+# Start here: Siftelo 0.2.0
 
-Status: 0.2.0 release candidate, not published. Distributed as a wheel and a source distribution given to named
-testers, with a `SHA256SUMS.txt`. Not on a GitHub release and not on PyPI. The published release is still 0.1.0. Read this page first; the other documents in `beta/` and `README.md` hold the detail and are linked
-below rather than repeated.
+Status: Siftelo 0.2.0 is published as the GitHub prerelease `v0.2.0` (published 2026-12-01), with a wheel, a source
+distribution and a `SHA256SUMS.txt`. It is not on PyPI. The earlier release, 0.1.0, remains published. Read this page
+first; the other documents in `beta/` and `README.md` hold the detail and are linked below rather than repeated.
 
 ## 1. What Siftelo does
 
@@ -27,21 +27,22 @@ Do not point it at a repository you do not control without reading `SECURITY-GUI
 
 ## 3. Requirements
 
-- Python 3.11, 3.12 or 3.13. This candidate was tested on Windows 11 with Python 3.13.3 only. The published 0.1.0 was
-  also tested on GitHub-hosted Windows and Ubuntu runners with Python 3.11, 3.12 and 3.13; that has not been repeated
-  for 0.2.0.
-- Git 2.32 or newer is the design target. This candidate was tested with Git 2.52.0 (Windows 11). An independent
-  Linux review of the preceding candidate used Git 2.47.3. The 2.32 minimum itself has not been tested.
+- Python 3.11, 3.12 or 3.13. Hosted run 46499949582 tested GitHub-hosted Windows and Ubuntu runners on all three
+  versions (all six jobs passed). Locally, 0.2.0 was tested on Windows 11 with Python 3.13.3, and an independent Linux
+  review used Python 3.13.5.
+- Git 2.32 or newer is the design target. The hosted runs used Git 2.56.1 (Ubuntu) and 2.56.1.windows.1 (Windows).
+  Locally, 0.2.0 was tested with Git 2.52.0 (Windows 11), and an independent Linux review used Git 2.47.3. The 2.32
+  minimum itself has not been tested.
 - No third-party Python packages. The wheel installs offline.
 
 ## 4. Install
 
-Use the wheel, the source distribution and `SHA256SUMS.txt` that were supplied together. Check both distribution
+Use the wheel, the source distribution and `SHA256SUMS.txt` from the `v0.2.0` release. Check both distribution
 files against `SHA256SUMS.txt` before you install. Each hash must match its line exactly.
 
 ### Windows (PowerShell)
 
-Run these in the folder that holds the candidate files:
+Run these in the folder that holds the release files:
 
 ```powershell
 Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0-py3-none-any.whl, .\siftelo-0.2.0.tar.gz

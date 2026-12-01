@@ -15,34 +15,34 @@ checks these behaviours for the cases it covers. It uses only the Python standar
 **New here?** Start with [`beta/START-HERE-SIFTELO.md`](beta/START-HERE-SIFTELO.md): install, a synthetic
 demonstration and the expected results, for Windows and Linux.
 
-**Status: 0.2.0 release candidate, not published.** The published release is still **0.1.0** (early public beta, a
-wheel and a source distribution on the GitHub release, not on PyPI). This tree is version 0.2.0. It has not been
-pushed, tagged, released or uploaded anywhere, so a wheel or source distribution built from it is a **candidate**
-and its files (`siftelo-0.2.0-...`) are not a published release. Since 0.1.0 it adds: JSON report `schema_version` 3
+**Status: Siftelo 0.2.0 is published as the GitHub prerelease `v0.2.0`** (published 2026-12-01; not on PyPI). The
+earlier release, **0.1.0** (early public beta), remains published and unchanged. The GitHub release description for
+v0.2.0 is the current status. Pre-publication wording in the packaged documents ("release candidate", "not published",
+"hosted CI not run") is a historical record. Since 0.1.0 it adds: JSON report `schema_version` 3
 (tri-state `repository.dirty`; see `beta/JSON-REPORT-V3.md`), a `git-metadata` `unknown` result instead of a crash
 when Git cannot report where its metadata lives, an `unknown` result instead of a crash when the operating system
 refuses access to Git metadata, evidence or referenced files, every `HEAD:`/`Commit:`/`SHA:` and `Branch:` line
 checked on its own, decorated metadata (a bold key or a backtick-quoted value) read instead of silently ignored, and a Markdown
-coverage notice, and the optional `siftelo template` command. The proposed release notes, including every
-consumer-visible change, are in `beta/RELEASE-NOTES-0.2.0.md`. The exact candidate source distribution was
-independently reviewed on Linux (465 tests discovered, 460 passed, 5 Windows-only skips, 0 failures) and was
-agent-reported on Windows 11 in this workspace (465 discovered, 460 passed, 5 POSIX-only skips). Hosted CI for this
-candidate has not been run or authorised;
-see "Tested and untested" for what has and has not been run.
+coverage notice, and the optional `siftelo template` command. The consumer-visible changes are listed in
+`beta/RELEASE-NOTES-0.2.0.md` (a pre-publication record). Hosted CI run 46499949582 on the 0.2.0 source passed all six
+jobs (GitHub-hosted Ubuntu and Windows, Python 3.11, 3.12 and 3.13). See "Tested and untested" for the local and
+independent results and for what has not been run.
 
 **Not a sandbox.** Siftelo reduces specific risks it has tested. It does not make an untrusted
 repository safe to open, and a result is not a security decision or an approval.
 
 ## Install
 
-From the candidate files you were given (0.2.0 is not on any release page or index). Check both the wheel and the
-source distribution against the `SHA256SUMS.txt` supplied with them first, then install the wheel into a new virtual
-environment with no network access. Do not mix them with the published 0.1.0 files.
+From the 0.2.0 GitHub release assets (`siftelo-0.2.0-py3-none-any.whl`, `siftelo-0.2.0.tar.gz` and
+`SHA256SUMS.txt`). Download all three into one folder, check the wheel and the source distribution against
+`SHA256SUMS.txt` first, then install the wheel into a new virtual environment with no network access. Do not mix them
+with the 0.1.0 release files.
 
 Windows (PowerShell):
 
 ```powershell
 Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0-py3-none-any.whl, .\siftelo-0.2.0.tar.gz
+Get-Content .\SHA256SUMS.txt
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\siftelo-0.2.0-py3-none-any.whl
 .\.venv\Scripts\siftelo.exe --version
@@ -51,7 +51,7 @@ python -m venv .venv
 Linux (bash):
 
 ```bash
-sha256sum siftelo-0.2.0-py3-none-any.whl siftelo-0.2.0.tar.gz
+sha256sum -c SHA256SUMS.txt --ignore-missing
 python3 -m venv .venv
 .venv/bin/python -m pip install --no-index --no-deps ./siftelo-0.2.0-py3-none-any.whl
 .venv/bin/siftelo --version
@@ -90,10 +90,19 @@ Both output formats carry a `readiness` object with `verified_readiness: false` 
 ### Starter template (optional)
 
 `siftelo template` prints an unfilled Markdown handoff template to stdout, using the existing supported grammar.
-It reads no repository, runs no subprocess and makes no network call. Its Branch and HEAD values are empty. An
-unfilled copy is review required under normal valid verification conditions (exit 3, with `unknown` findings). It is
-never reported as verified. Generating the template does not mean that anything was checked. It is not a required
-format; see `beta/STRUCTURED-HANDOFF.md`.
+It reads no repository, runs no subprocess and makes no network call. Its Branch and HEAD values are empty. It is not a
+required format; see `beta/STRUCTURED-HANDOFF.md`.
+
+Two different steps have two different results:
+
+- **Generating** the template (`siftelo template`) prints text and exits **0**. Exit 0 there means only that the text
+  was printed. Nothing was read from a repository or checked.
+- **Checking** a copy of the template (`siftelo --project-root <repo> --handoff <file>`) exits **3** (review required)
+  while the Branch and HEAD values are empty and the items are `unknown`. It is never reported as verified. After you
+  fill in the values, the same check reports according to the exit-code table above.
+
+If you keep the handoff inside the repository, the untracked file makes the working tree `dirty: yes` in the report.
+That is correct; keep the handoff outside the repository if you do not want it to.
 
 The command accepts only the standard help options, `-h` and `--help`. Any other argument, such as `--format` or
 `--project-root`, is refused with exit 2.
@@ -169,12 +178,13 @@ identifiers in reports and test comments are kept as references.
 
 | item | status |
 |---|---|
-| Python | 0.2.0 candidate: 3.13.3 (Windows 11, agent-reported) and 3.13.5 (Linux, independent review). Other Python versions: **not run** for this candidate. 3.11, 3.12 and 3.13 on GitHub-hosted runners: **0.1.0 history only**. |
-| Git | 0.2.0 candidate: 2.52.0 (Windows 11, agent-reported) and 2.47.3 (Linux, independent review). Hosted runners used Git 2.56.1 for 0.1.0 history. The 2.32 minimum is a design target, **untested**. |
-| Operating systems | 0.2.0 candidate: Windows 11 (agent-reported) and Linux (independent review). macOS: **not run**. Ubuntu and Windows GitHub-hosted runners: **0.1.0 history only**. |
+| Python | 0.2.0 hosted run 46499949582: 3.11.9, 3.12.10 and 3.13.17 on Windows; 3.11.18, 3.12.16 and 3.13.18 on Ubuntu (all six jobs passed). 0.2.0 local: 3.13.3 (Windows 11, agent-reported) and 3.13.5 (Linux, independent review). Not run for 0.2.0 locally: 3.11 and 3.12. |
+| Git | 0.2.0 hosted run 46499949582: Git 2.56.1 on Ubuntu and 2.56.1.windows.1 on Windows (as recorded by the runner). 0.2.0 local: 2.52.0 (Windows 11, agent-reported) and 2.47.3 (Linux, independent review). Hosted runners used Git 2.56.1 for 0.1.0 history. The 2.32 minimum is a design target, **untested**. |
+| Operating systems | 0.2.0: GitHub-hosted Ubuntu (`ubuntu-latest`) and Windows (`windows-latest`) runners, all six jobs passed; local Windows 11 (agent-reported) and Linux (independent review). macOS: **not run**. |
 
-Test results by platform. The first three lines are historical results for the **published 0.1.0 release** and are
-kept unchanged; the 0.2.0 candidate is listed after them.
+Test results by platform. The first lines are historical results for the **published 0.1.0 release** and are kept
+unchanged. The 0.2.0 results follow them. The bullets marked "candidate" were recorded before publication and are kept
+as written.
 
 - Windows 11, Python 3.13.3, Git 2.52.0: 227 tests, all passed.
 - Linux, Python 3.13.5, Git 2.47.3 (independent review, TRC-014A): 226 passed, 1 skipped (a
@@ -183,7 +193,13 @@ kept unchanged; the 0.2.0 candidate is listed after them.
   and 3.13. Each of the six jobs ran 227 tests and passed, and each ran the offline install and the eight CLI
   demonstration checks.
 
-- **0.2.0 release candidate (unpublished), Windows 11, Python 3.13.3, Git 2.52.0 (agent-reported, produced in this
+- **0.2.0 hosted run 46499949582 (published source at commit `56128a2`), GitHub-hosted Ubuntu and Windows, Python 3.11,
+  3.12 and 3.13:** all six jobs passed. In each job the approved CI driver ran the 465-test suite in the repository and
+  again from the extracted source distribution, and every driver check passed (including two clean-build wheel
+  reproductions, the offline install, and the eight demonstration checks). The hosted logs record test counts, not skip
+  counts, so the five POSIX-only skips on Windows are not confirmed by them. The hosted archive checksums differ from
+  the published assets; see `beta/LIMITATIONS.md`, L-25.
+- **0.2.0 release candidate (unpublished, pre-publication record), Windows 11, Python 3.13.3, Git 2.52.0 (agent-reported, produced in this
   workspace):** 465 tests: 460 passed and 5 were skipped (the POSIX permission-bit tests, which need a POSIX system),
   0 failures. The local wheel and source-distribution build, offline installation and synthetic demonstrations were
   also run here. **Not run for this candidate here:** macOS, other Python versions, other Git versions, and

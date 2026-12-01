@@ -1,6 +1,7 @@
 # Security policy
 
-Status: applies to the published 0.1.0 early beta and the unpublished 0.2.0 release candidate. Private reporting must be enabled and verified before the release is announced.
+Status: applies to the published 0.1.0 early beta and the published 0.2.0 prerelease (`v0.2.0`). The owner verified the
+configuration of private vulnerability reporting; a test report's delivery has not been recorded.
 
 Siftelo is a read-only preflight tool. It is not a sandbox: it does not make an untrusted repository safe to open,
 and its results are not security decisions. Read `beta/SECURITY-GUIDANCE.md` and `beta/LIMITATIONS.md` before you
@@ -8,7 +9,8 @@ point Siftelo at a repository you do not control.
 
 ## Supported versions
 
-The published 0.1.0 early beta. The 0.2.0 release candidate is not published; once it is released it replaces 0.1.0 as the supported version. No earlier version has been published.
+The published 0.1.0 early beta and the published 0.2.0 prerelease. This document does not decide which of them is the
+supported version; that is an owner decision. No earlier version has been published.
 
 ## Reporting a vulnerability
 

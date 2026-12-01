@@ -1,21 +1,22 @@
-# Siftelo 0.2.0 release candidate: limitations and open issues
+# Siftelo 0.2.0: limitations and open issues
 
 Claims here reflect what was tested. Anything not listed as tested is untested. Results labelled 0.1.0 are historical
 results for the published release and are kept as they were.
 
 ## 1. Tested and untested
 
-Rows that name 0.1.0 describe the published release. For the 0.2.0 candidate, the independent Linux review (465 tests
-discovered, 460 passed, 5 Windows-only skips) and the agent-reported Windows 11 run (465 discovered, 460 passed, 5
-POSIX-only skips) apply. Hosted CI has not been run for this candidate.
+Rows that name 0.1.0 describe the published 0.1.0 release. For 0.2.0, hosted CI run 46499949582 (the published source at
+commit `56128a2`) passed all six jobs on GitHub-hosted Ubuntu and Windows runners with Python 3.11, 3.12 and 3.13. The
+independent Linux review (465 tests discovered, 460 passed, 5 Windows-only skips) and the agent-reported Windows 11 run
+(465 discovered, 460 passed, 5 POSIX-only skips) also apply. The hosted logs record test counts, not skip counts.
 
 | item | status |
 |---|---|
-| Python | **Tested:** 3.13.3 on Windows 11; 3.13.5 on Linux (independent review, TRC-014A). **Tested on GitHub-hosted runners:** 3.11, 3.12 and 3.13 on Windows and Ubuntu (TRC-017, one manual run, all six jobs passed). **Not run on a local machine:** 3.11 and 3.12. |
-| Git | **Tested:** 2.52.0 on Windows 11; 2.47.3 on Linux (independent review). **Untested:** the 2.32 minimum, and every other version. |
+| Python | **Tested:** 3.13.3 on Windows 11; 3.13.5 on Linux (independent review, TRC-014A). **Tested on GitHub-hosted runners:** 3.11, 3.12 and 3.13 on Windows and Ubuntu (TRC-017, one manual run, all six jobs passed; and 0.2.0 run 46499949582, all six jobs passed). **Not run on a local machine:** 3.11 and 3.12. |
+| Git | **Tested:** 2.52.0 on Windows 11; 2.47.3 on Linux (independent review); 2.56.1 on Ubuntu and 2.56.1.windows.1 on Windows (0.2.0 hosted run 46499949582, as recorded by the runners). **Untested:** the 2.32 minimum, and every other version. |
 | Operating system | **Tested:** Windows 11 (this workspace) and Linux (independent review, TRC-014A). **macOS:** not run. Linux results were not produced in this workspace. |
-| Test suite | **Published 0.1.0, Windows 11, Python 3.13.3, Git 2.52.0:** 227 tests, all passed. **Published 0.1.0, Linux, Python 3.13.5, Git 2.47.3 (independent review):** 226 passed, 1 skipped (Windows-specific), 0 failures. **0.2.0 candidate, Windows 11, Python 3.13.3, Git 2.52.0:** 436 tests, 431 passed, 5 POSIX-only skipped, 0 failures. **Preceding candidate (TRC-023C), Linux, Python 3.13.5, Git 2.47.3, unprivileged user (independent review):** 399 tests, 394 passed, 5 Windows-specific skipped, 0 failures, the five POSIX permission tests passed. The 0.2.0 candidate has not been run on Linux. |
-| Source distribution | The extracted sdist passes the full suite (227 tests) and builds a wheel that matches the clean-copy wheel (TRC-013 and TRC-014). |
+| Test suite | **Published 0.1.0, Windows 11, Python 3.13.3, Git 2.52.0:** 227 tests, all passed. **Published 0.1.0, Linux, Python 3.13.5, Git 2.47.3 (independent review):** 226 passed, 1 skipped (Windows-specific), 0 failures. **0.2.0 candidate, Windows 11, Python 3.13.3, Git 2.52.0:** 465 tests, 460 passed, 5 POSIX-only skipped, 0 failures. (An earlier revision of this row gave 436 tests; the correct count is 465.) **Preceding candidate (TRC-023C), Linux, Python 3.13.5, Git 2.47.3, unprivileged user (independent review):** 399 tests, 394 passed, 5 Windows-specific skipped, 0 failures, the five POSIX permission tests passed. The 0.2.0 candidate has not been run on Linux. |
+| Source distribution | 0.1.0 history: the extracted sdist passed the full suite (227 tests) and built a wheel that matched the clean-copy wheel (TRC-013 and TRC-014). 0.2.0: the extracted sdist passed the 465-test suite in every hosted job (run 46499949582) and in the local driver run. |
 | Wheel | Built reproducibly on Windows 11 with setuptools 84.2.1 (same hash across two clean builds; TRC-016B). The hosted Linux build and the CRLF-checkout Windows build give different hashes (TRC-017; see L-25). The earlier 80.9.0 build has a different hash and is superseded. Installed offline into a fresh virtual environment. |
 | Demonstration | Both synthetic builds exit 3 (correct) and 1 (stale), through the installed command. |
 

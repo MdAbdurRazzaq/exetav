@@ -1,7 +1,8 @@
 # Siftelo: continuous-integration plan (active, manual trigger only)
 
-Status: the workflow is in `.github/workflows/ci-manual-validation.yml` and has run once on GitHub-hosted runners
-(run 45613575986, all six jobs passed). It runs only when a
+Status: the workflow is in `.github/workflows/ci-manual-validation.yml` and has run twice on GitHub-hosted runners:
+run 45613575986 (0.1.0 history, all six jobs passed) and run 46499949582 (0.2.0 at commit `56128a2`, all six jobs
+passed). It runs only when a
 person starts it from the Actions tab. It never runs on a push or a pull request. Nothing here publishes, uploads
 or tags anything.
 
@@ -24,9 +25,9 @@ and does not replace human review.
 
 | Axis | Values | Why |
 |---|---|---|
-| OS | `windows-latest`, `ubuntu-latest` | Windows 11 (3.13.3) and Linux (3.13.5, independent review) have run the suite. The hosted run (TRC-017) passed on Windows and Ubuntu runners. |
-| Python | 3.11, 3.12, 3.13 | `requires-python >=3.11`. All three passed on GitHub-hosted runners (TRC-017). Only 3.13 has been run on a local machine. |
-| Git | the runner's default Git | The tool needs Git 2.32 or newer by design. The floor is untested. |
+| OS | `windows-latest`, `ubuntu-latest` | Windows 11 (3.13.3) and Linux (3.13.5, independent review) have run the suite. The hosted runs (TRC-017 and run 46499949582) passed on Windows and Ubuntu runners. |
+| Python | 3.11, 3.12, 3.13 | `requires-python >=3.11`. All three passed on GitHub-hosted runners (TRC-017 and run 46499949582). Only 3.13 has been run on a local machine. |
+| Git | the runner's default Git | The tool needs Git 2.32 or newer by design. Run 46499949582 used Git 2.56.1 (Ubuntu) and 2.56.1.windows.1 (Windows). The floor is untested. |
 
 Six jobs in total. At most three run at once, and each job has a 20-minute timeout.
 
@@ -113,8 +114,8 @@ action code at these commits before activation.
 
 - The owner must still review the pinned action code (see above) before the next hosted run. Setuptools 84.2.1 is
   approved in TRC-016B.
-- The first hosted run (run 45613575986) passed all six jobs. The Linux result from the independent review is not
-  a hosted run.
+- The first hosted run (run 45613575986) and the 0.2.0 hosted run (run 46499949582) each passed all six jobs. The
+  Linux result from the independent review is not a hosted run.
 - GitHub parsed and ran the workflow in TRC-017. No local YAML parser has been run on it.
 - Generated setuptools metadata (`PKG-INFO`, `setup.cfg`, `*.egg-info`) stays in the sdist on purpose. It is normal
   setuptools output (TRC-013).

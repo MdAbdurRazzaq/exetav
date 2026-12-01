@@ -1,4 +1,8 @@
-# Siftelo 0.2.0 release candidate: release notes (proposed)
+# Siftelo 0.2.0: release notes (pre-publication record)
+
+> **Historical record.** These notes were written while 0.2.0 was an unpublished release candidate. Their statements
+> that the candidate is unpublished, that hosted CI has not been run, and that the published release is still 0.1.0
+> are superseded by the GitHub release description for v0.2.0 (published 2026-12-01). The text below is kept as written.
 
 Status: **proposed notes for an unpublished release candidate.** Nothing here has been pushed, tagged, released or
 uploaded to any index. The published release is still 0.1.0. These notes describe what changed between the 0.1.0

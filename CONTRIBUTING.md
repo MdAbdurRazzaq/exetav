@@ -1,6 +1,7 @@
 # Contributing to Siftelo
 
-Status: 0.2.0 release candidate (unpublished; 0.1.0 is the published early beta). GitHub Issues are open for feedback on published versions; testers of the candidate send sanitized feedback to the person who supplied it. Contributions follow the proposal-first rule below.
+Status: Siftelo 0.2.0 is published as a GitHub prerelease (`v0.2.0`), and 0.1.0 is the earlier published early beta.
+GitHub Issues are open for feedback on published versions. Contributions follow the proposal-first rule below.
 
 ## Feedback and bug reports
 

@@ -1,5 +1,12 @@
 # Siftelo 0.2.0: owner checklist before publication
 
+> **Post-publication update.** Siftelo 0.2.0 was published as the GitHub prerelease `v0.2.0` on 2026-12-01, after the
+> owner decisions recorded in the GitHub release description: the name was retained after preliminary screening (not a
+> formal trademark clearance); private vulnerability reporting was configured and verified (test-report delivery not
+> recorded); the pinned Actions were approved for the completed hosted validation; hosted run 46499949582 passed all six
+> jobs; the local packages were chosen as the release artifacts; and final publication was approved. The table below is
+> the pre-publication record and is kept unchanged.
+
 Status: **all items below are pending.** None of them has been verified or approved by this work. The candidate
 is not published. Nothing here has been pushed, tagged, released, uploaded to PyPI, or announced. Each item moves to
 done only when the owner has verified it or approved it in writing.
