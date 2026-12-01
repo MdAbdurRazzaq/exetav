@@ -15,8 +15,9 @@ checks these behaviours for the cases it covers. It uses only the Python standar
 **New here?** Start with [`beta/START-HERE-SIFTELO.md`](beta/START-HERE-SIFTELO.md): install, a synthetic
 demonstration and the expected results, for Windows and Linux.
 
-**Status: Siftelo 0.2.0 is published as the [GitHub prerelease `v0.2.0`](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0)** (published 2026-12-01; not on PyPI). The
-earlier release, **0.1.0** (early public beta), remains published and unchanged. The GitHub release description for
+**Status: Siftelo 0.2.0 is published as the [GitHub prerelease `v0.2.0`](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0)** (published 2026-12-01; not on PyPI) and is the
+**actively supported version**. The earlier release, **0.1.0** (early public beta), remains published and unchanged;
+it receives no backported fixes. The GitHub release description for
 v0.2.0 is the current status. Pre-publication wording in the packaged documents ("release candidate", "not published",
 "hosted CI not run") is a historical record. Since 0.1.0 it adds: JSON report `schema_version` 3
 (tri-state `repository.dirty`; see `beta/JSON-REPORT-V3.md`), a `git-metadata` `unknown` result instead of a crash
@@ -34,33 +35,53 @@ repository safe to open, and a result is not a security decision or an approval.
 ## Install
 
 From the [`v0.2.0` GitHub release](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0). Download
-`siftelo-0.2.0-py3-none-any.whl` and `SHA256SUMS.txt` into one folder. The source distribution
-(`siftelo-0.2.0.tar.gz`) is optional; download it only if you want it, and check it the same way. Check each file
-against its line in `SHA256SUMS.txt` before you install. **If a hash does not match, do not install that file.** Download
-it again, and report the mismatch if it still does not match. Then install the wheel into a new virtual environment
-with no network access. Do not mix these files with the 0.1.0 release files.
+`siftelo-0.2.0-py3-none-any.whl` (the wheel, required) and `SHA256SUMS.txt` into one folder. The source distribution
+(`siftelo-0.2.0.tar.gz`) is optional; download it only if you want it, and verify it separately (step 3).
+Do not mix these files with the 0.1.0 release files.
 
-Windows (PowerShell):
+**Do not install the wheel unless step 2 prints `WHEEL OK`. If a hash does not match, do not install that file.**
+Download it again, and report the mismatch if it still does not match.
+
+Windows (PowerShell), in the folder that holds the files:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0-py3-none-any.whl
-Get-Content .\SHA256SUMS.txt
+# 2. Verify the wheel (required). Install only if this prints WHEEL OK.
+$line = Get-Content .\SHA256SUMS.txt | Where-Object { $_ -match 'siftelo-0\.2\.0-py3-none-any\.whl$' }
+$expected = ($line -split '\s+')[0]
+$actual = (Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0-py3-none-any.whl).Hash
+if ($line -and $actual -eq $expected) { 'WHEEL OK' } else { 'WHEEL MISMATCH: do not install' }
+```
+
+```powershell
+# 3. Verify the optional source distribution (only if you downloaded it).
+$line2 = Get-Content .\SHA256SUMS.txt | Where-Object { $_ -match 'siftelo-0\.2\.0\.tar\.gz$' }
+$expected2 = ($line2 -split '\s+')[0]
+$actual2 = (Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0.tar.gz).Hash
+if ($line2 -and $actual2 -eq $expected2) { 'SDIST OK' } else { 'SDIST MISMATCH: do not install' }
+```
+
+```powershell
+# 4. Install the wheel, only after step 2 printed WHEEL OK.
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\siftelo-0.2.0-py3-none-any.whl
 .\.venv\Scripts\siftelo.exe --version
 ```
 
-Linux (bash):
+Linux (bash), in the folder that holds the files:
 
 ```bash
-sha256sum -c SHA256SUMS.txt --ignore-missing
+# 2. Verify the wheel (required). Install only if this prints "siftelo-0.2.0-py3-none-any.whl: OK".
+grep 'siftelo-0\.2\.0-py3-none-any\.whl$' SHA256SUMS.txt | sha256sum -c -
+# 3. Verify the optional source distribution (only if you downloaded it).
+grep 'siftelo-0\.2\.0\.tar\.gz$' SHA256SUMS.txt | sha256sum -c -
+# 4. Install the wheel, only after step 2 printed OK.
 python3 -m venv .venv
 .venv/bin/python -m pip install --no-index --no-deps ./siftelo-0.2.0-py3-none-any.whl
 .venv/bin/siftelo --version
 ```
 
-The Linux command checks each file you downloaded and skips the others. If it reports that no file was verified, the
-checksum file did not match any downloaded file; do not install until that is resolved.
+If a check prints `MISMATCH`, `FAILED` or an error, or prints nothing, do not install. The check that finds no
+matching line exits with an error, so an absent wheel line is not a pass.
 
 Expected output of the version command: `siftelo 0.2.0`. The full walk-through is `beta/START-HERE-SIFTELO.md`;
 the full install guide, including the source-tree route and troubleshooting, is `beta/INSTALLATION.md`.
@@ -260,9 +281,11 @@ python -m unittest discover -s tests
 ```
 
 The suite contains 465 tests. Tests that need one platform are skipped on the other. On the Windows 11 machine
-used for the candidate, 5 POSIX permission-bit tests are skipped and the 4 tests that remove access with a Windows
-ACL run. On Linux, one older Windows-specific test and the 4 ACL tests are skipped, and the POSIX permission tests
-run (measured on Linux only for the preceding candidate; see "Tested and untested"). The permission tests are skipped
+used for the candidate (agent-reported), the 5 POSIX permission-bit tests are skipped and the 4 tests that remove access
+with a Windows ACL run. The accepted v0.2.0 independent Linux validation (Linux, Python 3.13.5, Git 2.47.3, unprivileged
+account) ran the 5 POSIX permission-bit tests, and they passed; its 5 skips were Windows-only tests (see "Tested and
+untested"). The hosted runs on GitHub-hosted Windows and Ubuntu passed the full suite, but their logs record test counts,
+not skip counts. The permission tests are skipped
 when run as root, because root ignores permission bits.
 
 ## Licence and copyright

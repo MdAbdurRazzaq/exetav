@@ -46,11 +46,18 @@ match, report it and stop.
 
 ### Windows (PowerShell)
 
-Run these in the folder that holds the release files:
+Run these in the folder that holds the release files. First verify the wheel, and install only if it prints `WHEEL OK`:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0-py3-none-any.whl
-Get-Content .\SHA256SUMS.txt
+# Verify the wheel (required). Install only if this prints WHEEL OK.
+$line = Get-Content .\SHA256SUMS.txt | Where-Object { $_ -match 'siftelo-0\.2\.0-py3-none-any\.whl$' }
+$expected = ($line -split '\s+')[0]
+$actual = (Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0-py3-none-any.whl).Hash
+if ($line -and $actual -eq $expected) { 'WHEEL OK' } else { 'WHEEL MISMATCH: do not install' }
+```
+
+```powershell
+# Install the wheel, only after WHEEL OK.
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\siftelo-0.2.0-py3-none-any.whl
 .\.venv\Scripts\siftelo.exe --version
@@ -61,7 +68,9 @@ Expected output of the last line: `siftelo 0.2.0`.
 ### Linux (bash)
 
 ```bash
-sha256sum -c SHA256SUMS.txt --ignore-missing
+# Verify the wheel (required). Install only if this prints "siftelo-0.2.0-py3-none-any.whl: OK".
+grep 'siftelo-0\.2\.0-py3-none-any\.whl$' SHA256SUMS.txt | sha256sum -c -
+# Install the wheel, only after the line above printed OK.
 python3 -m venv .venv
 .venv/bin/python -m pip install --no-index --no-deps ./siftelo-0.2.0-py3-none-any.whl
 .venv/bin/siftelo --version

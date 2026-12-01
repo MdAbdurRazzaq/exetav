@@ -35,36 +35,53 @@ Use the 0.2.0 release wheel. Do not build your own copy unless no release wheel 
 
 Download the files from the `v0.2.0` release page into one new folder, for example `C:\siftelo-download`:
 
-* `siftelo-0.2.0-py3-none-any.whl`, the wheel;
 * `siftelo-0.2.0-py3-none-any.whl`, the wheel (required for installation);
 * `SHA256SUMS.txt`, the checksums, published with the files (required for verification);
 * `siftelo-0.2.0.tar.gz`, the source distribution (optional, for the demonstration and for review; download it only if
-  you want it).
+  you want it, and verify it separately in section 2.2).
 
-### 2.2 Verify the checksums before installing
+### 2.2 Verify the checksums (wheel first, then the optional source distribution)
 
-Compare each downloaded file with its line in `SHA256SUMS.txt`:
+Verify the wheel first. The wheel check is a separate step, and you must see `WHEEL OK` (Windows) or the `OK` line
+(Linux) before you install. Run these in the folder that holds the files:
 
 ```powershell
 cd C:\siftelo-download
-Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0-py3-none-any.whl
-Get-Content .\SHA256SUMS.txt
+# Verify the wheel (required). Install only if this prints WHEEL OK.
+$line = Get-Content .\SHA256SUMS.txt | Where-Object { $_ -match 'siftelo-0\.2\.0-py3-none-any\.whl$' }
+$expected = ($line -split '\s+')[0]
+$actual = (Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0-py3-none-any.whl).Hash
+if ($line -and $actual -eq $expected) { 'WHEEL OK' } else { 'WHEEL MISMATCH: do not install' }
 ```
 
-If you also downloaded the source distribution, add `.\siftelo-0.2.0.tar.gz` to the `Get-FileHash` command and compare
-its hash with its line.
+```powershell
+# Verify the optional source distribution separately (only if you downloaded it).
+$line2 = Get-Content .\SHA256SUMS.txt | Where-Object { $_ -match 'siftelo-0\.2\.0\.tar\.gz$' }
+$expected2 = ($line2 -split '\s+')[0]
+$actual2 = (Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0.tar.gz).Hash
+if ($line2 -and $actual2 -eq $expected2) { 'SDIST OK' } else { 'SDIST MISMATCH: do not install' }
+```
 
-On Linux, in the same folder, run `sha256sum -c SHA256SUMS.txt --ignore-missing`. It checks each file you downloaded and
-skips the others. It prints `OK` for each verified file. If it reports that no file was verified, do not install.
+On Linux, in the same folder:
+
+```bash
+# Verify the wheel (required). Install only if this prints "siftelo-0.2.0-py3-none-any.whl: OK".
+grep 'siftelo-0\.2\.0-py3-none-any\.whl$' SHA256SUMS.txt | sha256sum -c -
+# Verify the optional source distribution separately (only if you downloaded it).
+grep 'siftelo-0\.2\.0\.tar\.gz$' SHA256SUMS.txt | sha256sum -c -
+```
+
+If a check prints `MISMATCH`, `FAILED` or an error, or prints nothing, it has not passed.
 
 **Do not install a file after a checksum mismatch.** The hash must match its line exactly. Download the file again from
 the [`v0.2.0` release](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0). If it still does not match, report
 the mismatch and stop.
 
-### 2.3 Install into a new isolated environment, offline
+### 2.3 Install into a new isolated environment, offline (only after the wheel check passed)
 
 A new virtual environment keeps Siftelo out of the system-wide Python. `--no-index` and `--no-deps` stop pip from
-contacting any index and from installing anything else, because Siftelo has no dependencies:
+contacting any index and from installing anything else, because Siftelo has no dependencies. Run this only after
+section 2.2 printed `WHEEL OK` (Windows) or the wheel's `OK` line (Linux):
 
 ```powershell
 python -m venv .venv
