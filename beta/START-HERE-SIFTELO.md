@@ -68,9 +68,14 @@ Expected output of the last line: `siftelo 0.2.0`.
 ### Linux (bash)
 
 ```bash
-# Verify the wheel (required). Install only if this prints "siftelo-0.2.0-py3-none-any.whl: OK".
+# Verify the wheel (required). Continue only if this prints "siftelo-0.2.0-py3-none-any.whl: OK".
 grep 'siftelo-0\.2\.0-py3-none-any\.whl$' SHA256SUMS.txt | sha256sum -c -
-# Install the wheel, only after the line above printed OK.
+```
+
+Run the install block below only if the wheel check printed `siftelo-0.2.0-py3-none-any.whl: OK`.
+
+```bash
+# Install the wheel, only after the check above printed OK.
 python3 -m venv .venv
 .venv/bin/python -m pip install --no-index --no-deps ./siftelo-0.2.0-py3-none-any.whl
 .venv/bin/siftelo --version
@@ -90,6 +95,17 @@ Continue in the same folder as section 4 and use the same virtual environment.
 
 ### Windows (PowerShell)
 
+Verify the optional source distribution before you extract it (only if you downloaded it). Extract it only after this prints `SDIST OK`:
+
+```powershell
+$line2 = Get-Content .\SHA256SUMS.txt | Where-Object { $_ -match 'siftelo-0\.2\.0\.tar\.gz$' }
+$expected2 = ($line2 -split '\s+')[0]
+$actual2 = (Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0.tar.gz).Hash
+if ($line2 -and $actual2 -eq $expected2) { 'SDIST OK' } else { 'SDIST MISMATCH: do not extract' }
+```
+
+Extract and build only after `SDIST OK`:
+
 ```powershell
 mkdir src
 tar -xzf .\siftelo-0.2.0.tar.gz -C .\src
@@ -102,6 +118,14 @@ python .\src\siftelo-0.2.0\examples\build_demo.py .\demo-stale --stale
 ```
 
 ### Linux (bash)
+
+Verify the optional source distribution before you extract it (only if you downloaded it). Extract it only after this prints OK:
+
+```bash
+grep 'siftelo-0\.2\.0\.tar\.gz$' SHA256SUMS.txt | sha256sum -c -
+```
+
+Extract and build only after the line above printed OK:
 
 ```bash
 mkdir -p src

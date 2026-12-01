@@ -88,7 +88,12 @@ python -m venv .venv
 .venv\Scripts\python.exe -m pip install --no-index --no-deps .\siftelo-0.2.0-py3-none-any.whl
 ```
 
-On Linux, use `python3 -m venv .venv` and `.venv/bin/python -m pip install --no-index --no-deps ./siftelo-0.2.0-py3-none-any.whl`.
+On Linux, run the install only after the wheel check above printed `siftelo-0.2.0-py3-none-any.whl: OK`:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install --no-index --no-deps ./siftelo-0.2.0-py3-none-any.whl
+```
 
 ### 2.4 Check the installed command
 
@@ -123,7 +128,9 @@ and downloads the build backend.
 ## 4. Install from the source distribution
 
 The source distribution contains the same package, the tests, the synthetic examples and the beta
-documents. To use it, extract it into a new folder and build the wheel as in section 3. Do not
+documents. Verify it first with the source-distribution check in section 2.2. Extract it only after that check printed
+`SDIST OK` (Windows) or the sdist's `OK` line (Linux); do not extract it after a mismatch. Then extract it into a new
+folder and build the wheel as in section 3. Do not
 install from an unpacked source folder into a system-wide Python.
 
 ## 5. Run without installing (source tree)

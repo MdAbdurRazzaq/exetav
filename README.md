@@ -70,10 +70,18 @@ python -m venv .venv
 Linux (bash), in the folder that holds the files:
 
 ```bash
-# 2. Verify the wheel (required). Install only if this prints "siftelo-0.2.0-py3-none-any.whl: OK".
+# 2. Verify the wheel (required). Continue only if this prints "siftelo-0.2.0-py3-none-any.whl: OK".
 grep 'siftelo-0\.2\.0-py3-none-any\.whl$' SHA256SUMS.txt | sha256sum -c -
-# 3. Verify the optional source distribution (only if you downloaded it).
+```
+
+```bash
+# 3. Verify the optional source distribution (only if you downloaded it). Extract it only if this prints OK.
 grep 'siftelo-0\.2\.0\.tar\.gz$' SHA256SUMS.txt | sha256sum -c -
+```
+
+Run the install block below only if the wheel check in step 2 printed `siftelo-0.2.0-py3-none-any.whl: OK`.
+
+```bash
 # 4. Install the wheel, only after step 2 printed OK.
 python3 -m venv .venv
 .venv/bin/python -m pip install --no-index --no-deps ./siftelo-0.2.0-py3-none-any.whl
@@ -167,10 +175,21 @@ siftelo template > handoff.md
 ## Demonstration
 
 The demonstration takes about five minutes and uses two made-up repositories. The builder is in the source
-distribution (`examples/`), not in the wheel, so extract `siftelo-0.2.0.tar.gz` first. The complete commands for
+distribution (`examples/`), not in the wheel, so verify `siftelo-0.2.0.tar.gz` (step 3 above) and extract it first, only after its check printed OK. The complete commands for
 Windows and Linux, with the expected exit code for each run, are in `beta/START-HERE-SIFTELO.md` (sections 4 and 5).
 
 In short (Windows, PowerShell, in the folder that holds the downloaded files and the virtual environment):
+
+Verify the source distribution first (step 3 above). Extract it only after this prints `SDIST OK`:
+
+```powershell
+$line2 = Get-Content .\SHA256SUMS.txt | Where-Object { $_ -match 'siftelo-0\.2\.0\.tar\.gz$' }
+$expected2 = ($line2 -split '\s+')[0]
+$actual2 = (Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0.tar.gz).Hash
+if ($line2 -and $actual2 -eq $expected2) { 'SDIST OK' } else { 'SDIST MISMATCH: do not extract' }
+```
+
+Extract and build only after `SDIST OK`:
 
 ```powershell
 mkdir src

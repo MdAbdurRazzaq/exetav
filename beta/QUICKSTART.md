@@ -6,11 +6,12 @@ project and needs no network access. It takes about a minute.
 ## 0. Install the supplied wheel first
 
 Install the supplied candidate wheel as described in `beta/INSTALLATION.md`, section 2: check its SHA-256 against
-`SHA256SUMS.txt`, then install it into a new virtual environment with `--no-index --no-deps`. The commands below
+`SHA256SUMS.txt`. Install it only if the check passes, into a new virtual environment with `--no-index --no-deps`. The commands below
 then use the installed `siftelo.exe`.
 
-The demonstration builder is not in the wheel. It is in the source distribution, `siftelo-0.2.0.tar.gz`. Check that
-archive against `SHA256SUMS.txt` too, and extract it into a new folder, for example `C:\siftelo-src`.
+The demonstration builder is not in the wheel. It is in the source distribution, `siftelo-0.2.0.tar.gz`. Verify that
+archive against `SHA256SUMS.txt` first, as in `beta/INSTALLATION.md` section 2.2, and extract it into a new folder, for
+example `C:\siftelo-src`, only after its check has printed OK.
 The commands below assume that the current folder is the extracted `siftelo-0.2.0` folder and that `.venv` was
 created inside it, in PowerShell:
 
