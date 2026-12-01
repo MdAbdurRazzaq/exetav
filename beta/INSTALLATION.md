@@ -4,7 +4,7 @@ Status: Siftelo 0.2.0 is published as the GitHub prerelease `v0.2.0` (published 
 other package index. The v0.2.0 release page is the current status. Older pre-publication wording in this guide is
 historical.
 
-**Versions.** This guide installs 0.2.0 from the `v0.2.0` release assets. The earlier release, 0.1.0, also remains
+**Versions.** This guide installs 0.2.0 from the [`v0.2.0` release](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0) assets. The earlier release, 0.1.0, also remains
 published, with files named `siftelo-0.1.0-...` and its own `SHA256SUMS.txt`; do not mix the two sets of files or
 their checksums. The report `schema_version` tells you which you are running: 2 for 0.1.0, 3 for 0.2.0
 (`siftelo --format json`). A wheel you build yourself from this source tree is also named `siftelo-0.2.0-...` but is
@@ -16,7 +16,7 @@ not the release wheel unless its SHA-256 matches the release `SHA256SUMS.txt` (s
 |---|---|---|---|
 | Python | 0.2.0 hosted run 46499949582: 3.11, 3.12 and 3.13 on GitHub-hosted Windows and Ubuntu (all six jobs passed; patch versions 3.11.9/3.12.10/3.13.17 on Windows, 3.11.18/3.12.16/3.13.18 on Ubuntu). 0.2.0 local: 3.13.3 (Windows 11, agent-reported); 3.13.5 (Linux, independent review). | `>=3.11` (declared) | 3.11 and 3.12 on a local machine (hosted only) |
 | Git | 0.2.0 hosted run 46499949582: 2.56.1 (Ubuntu) and 2.56.1.windows.1 (Windows). 0.2.0 local: 2.52.0 (Windows 11, agent-reported); 2.47.3 (Linux, independent review). | 2.32 or newer (design target; the trust boundary relies on features from 2.32) | every other version, including the 2.32 floor |
-| Operating system | Windows 11 and Ubuntu (hosted runners, run 46499949582); Windows 11 (agent-reported) and Linux (independent review) | Windows and Linux | macOS (not run) |
+| Operating system | GitHub-hosted Windows (`windows-latest`) and Ubuntu (`ubuntu-latest`) runners, run 46499949582; local Windows 11 (agent-reported) and Linux (independent review) | Windows and Linux | macOS (not run) |
 | Dependencies | none | standard library only | none |
 
 Tested results are in the README ("Tested and untested"). For 0.2.0, hosted CI run 46499949582 passed all six jobs. The
@@ -36,24 +36,30 @@ Use the 0.2.0 release wheel. Do not build your own copy unless no release wheel 
 Download the files from the `v0.2.0` release page into one new folder, for example `C:\siftelo-download`:
 
 * `siftelo-0.2.0-py3-none-any.whl`, the wheel;
-* `siftelo-0.2.0.tar.gz`, the source distribution (optional, for the demonstration and for review);
-* `SHA256SUMS.txt`, the checksums for both files, published with them.
+* `siftelo-0.2.0-py3-none-any.whl`, the wheel (required for installation);
+* `SHA256SUMS.txt`, the checksums, published with the files (required for verification);
+* `siftelo-0.2.0.tar.gz`, the source distribution (optional, for the demonstration and for review; download it only if
+  you want it).
 
 ### 2.2 Verify the checksums before installing
 
-Compute the hashes, then compare each one with its line in `SHA256SUMS.txt`:
+Compare each downloaded file with its line in `SHA256SUMS.txt`:
 
 ```powershell
 cd C:\siftelo-download
-Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0-py3-none-any.whl, .\siftelo-0.2.0.tar.gz
+Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0-py3-none-any.whl
 Get-Content .\SHA256SUMS.txt
 ```
 
-On Linux, in the same folder, run `sha256sum -c SHA256SUMS.txt --ignore-missing`. It prints `OK` for each file you
-downloaded.
+If you also downloaded the source distribution, add `.\siftelo-0.2.0.tar.gz` to the `Get-FileHash` command and compare
+its hash with its line.
 
-The hash must match the line for that file exactly. If it does not match, do not install the file. Download it again
-from the `v0.2.0` release page. If it still does not match, report the mismatch.
+On Linux, in the same folder, run `sha256sum -c SHA256SUMS.txt --ignore-missing`. It checks each file you downloaded and
+skips the others. It prints `OK` for each verified file. If it reports that no file was verified, do not install.
+
+**Do not install a file after a checksum mismatch.** The hash must match its line exactly. Download the file again from
+the [`v0.2.0` release](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0). If it still does not match, report
+the mismatch and stop.
 
 ### 2.3 Install into a new isolated environment, offline
 
@@ -130,9 +136,16 @@ exits **0**. That exit code means only that the text was printed; nothing was ch
 and `--help`; any other argument is refused with exit 2. The safe creation commands (no overwrite, UTF-8 without a
 byte-order mark) are in `README.md` under "Starter template".
 
-Checking a copy with `siftelo --project-root <repo> --handoff <file>` is a separate step. An unfilled copy exits **3**
-(review required) because its Branch and HEAD values are empty. Exit 0 from a check still does not mean verified
-readiness. Complete the file, then run the check on it. See `beta/STRUCTURED-HANDOFF.md` for the supported grammar.
+Checking a copy with `siftelo --project-root <repo> --handoff <file>` is a separate step. A copy that is still unfilled
+normally exits **3** (review required) under valid verification conditions, because its Branch and HEAD values are
+empty. A higher-priority result takes precedence: a contradiction (exit 1) or an input error (exit 2). Exit 0 from a
+check still does not mean verified readiness.
+
+The handoff must be inside the approved project root (`--project-root`). A handoff outside it exits 2. When the
+working-tree status is inspected successfully, an untracked handoff that Git does not ignore makes the report
+`Working tree dirty: yes`. A handoff that Git ignores does not.
+
+Complete the file, then run the check on it. See `beta/STRUCTURED-HANDOFF.md` for the supported grammar.
 
 ## 7. Uninstall
 
@@ -146,7 +159,7 @@ Or delete the virtual environment folder.
 
 | Symptom | What to do |
 |---|---|
-| A hash does not match `SHA256SUMS.txt` | Do not install that file. Download it again from the `v0.2.0` release page. If it still does not match, report it. |
+| A hash does not match `SHA256SUMS.txt` | **Do not install that file.** Download it again from the `v0.2.0` release page. If it still does not match, report it and stop. |
 | Exit 3, and the report says the project root has no `.git` of its own | The folder is not the root of a Git repository (Siftelo does not search upward). Point `--project-root` at the folder that holds `.git`. |
 | Exit 2 | The handoff or manifest could not be processed (the report's `## Errors` section says why), or the command line was wrong (the usage message goes to stderr). |
 | The report shows Git-related items as `unknown` | Git could not be run or its output was refused. Confirm that `git --version` works in the same terminal. |

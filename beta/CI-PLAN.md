@@ -1,8 +1,9 @@
 # Siftelo: continuous-integration plan (active, manual trigger only)
 
 Status: the workflow is in `.github/workflows/ci-manual-validation.yml` and has run twice on GitHub-hosted runners:
-run 45613575986 (0.1.0 history, all six jobs passed) and run 46499949582 (0.2.0 at commit `56128a2`, all six jobs
-passed). It runs only when a
+run [45613575986](https://github.com/MdAbdurRazzaq/siftelo/actions/runs/45613575986) (0.1.0 history, all six jobs
+passed) and run [46499949582](https://github.com/MdAbdurRazzaq/siftelo/actions/runs/46499949582) (0.2.0 at commit
+`56128a2`, all six jobs passed). The 0.2.0 release is [v0.2.0](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0). It runs only when a
 person starts it from the Actions tab. It never runs on a push or a pull request. Nothing here publishes, uploads
 or tags anything.
 
@@ -25,7 +26,7 @@ and does not replace human review.
 
 | Axis | Values | Why |
 |---|---|---|
-| OS | `windows-latest`, `ubuntu-latest` | Windows 11 (3.13.3) and Linux (3.13.5, independent review) have run the suite. The hosted runs (TRC-017 and run 46499949582) passed on Windows and Ubuntu runners. |
+| OS | `windows-latest`, `ubuntu-latest` | Local Windows 11 (3.13.3) and Linux (3.13.5, independent review) have run the suite. The GitHub-hosted runs (TRC-017 and run 46499949582) passed on `windows-latest` and `ubuntu-latest`. |
 | Python | 3.11, 3.12, 3.13 | `requires-python >=3.11`. All three passed on GitHub-hosted runners (TRC-017 and run 46499949582). Only 3.13 has been run on a local machine. |
 | Git | the runner's default Git | The tool needs Git 2.32 or newer by design. Run 46499949582 used Git 2.56.1 (Ubuntu) and 2.56.1.windows.1 (Windows). The floor is untested. |
 
@@ -82,8 +83,9 @@ Scope of the review (TRC-016B): the bundled entry points (`dist/index.js` for ch
 `dist/cache-save/index.js` for setup-python) and their `@actions/*` dependencies were inspected statically. The
 bundles were not rebuilt from source and were not executed. The cache post-step does nothing unless a `cache`
 input is set, and the workflow sets none. No advisory was found for these tags in the GitHub advisory data or
-OSV. A pinned commit only fixes which code runs; it is not a safety verdict. The owner must still review the
-action code at these commits before activation.
+OSV. A pinned commit only fixes which code runs; it is not a safety verdict. Before activation, the owner reviewed the
+action code at these commits and approved it for the completed 0.2.0 hosted validation (run 46499949582). Any change to
+a pin needs owner review before the next hosted run.
 
 ## Build backend
 
@@ -112,7 +114,7 @@ action code at these commits before activation.
 
 ## Open items
 
-- The owner must still review the pinned action code (see above) before the next hosted run. Setuptools 84.2.1 is
+- Any change to the pinned action code needs owner review before the next hosted run. Setuptools 84.2.1 is
   approved in TRC-016B.
 - The first hosted run (run 45613575986) and the 0.2.0 hosted run (run 46499949582) each passed all six jobs. The
   Linux result from the independent review is not a hosted run.

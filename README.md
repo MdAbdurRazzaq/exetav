@@ -15,7 +15,7 @@ checks these behaviours for the cases it covers. It uses only the Python standar
 **New here?** Start with [`beta/START-HERE-SIFTELO.md`](beta/START-HERE-SIFTELO.md): install, a synthetic
 demonstration and the expected results, for Windows and Linux.
 
-**Status: Siftelo 0.2.0 is published as the GitHub prerelease `v0.2.0`** (published 2026-12-01; not on PyPI). The
+**Status: Siftelo 0.2.0 is published as the [GitHub prerelease `v0.2.0`](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0)** (published 2026-12-01; not on PyPI). The
 earlier release, **0.1.0** (early public beta), remains published and unchanged. The GitHub release description for
 v0.2.0 is the current status. Pre-publication wording in the packaged documents ("release candidate", "not published",
 "hosted CI not run") is a historical record. Since 0.1.0 it adds: JSON report `schema_version` 3
@@ -24,7 +24,7 @@ when Git cannot report where its metadata lives, an `unknown` result instead of 
 refuses access to Git metadata, evidence or referenced files, every `HEAD:`/`Commit:`/`SHA:` and `Branch:` line
 checked on its own, decorated metadata (a bold key or a backtick-quoted value) read instead of silently ignored, and a Markdown
 coverage notice, and the optional `siftelo template` command. The consumer-visible changes are listed in
-`beta/RELEASE-NOTES-0.2.0.md` (a pre-publication record). Hosted CI run 46499949582 on the 0.2.0 source passed all six
+`beta/RELEASE-NOTES-0.2.0.md` (a pre-publication record). Hosted CI [run 46499949582](https://github.com/MdAbdurRazzaq/siftelo/actions/runs/46499949582) on the 0.2.0 source passed all six
 jobs (GitHub-hosted Ubuntu and Windows, Python 3.11, 3.12 and 3.13). See "Tested and untested" for the local and
 independent results and for what has not been run.
 
@@ -33,15 +33,17 @@ repository safe to open, and a result is not a security decision or an approval.
 
 ## Install
 
-From the 0.2.0 GitHub release assets (`siftelo-0.2.0-py3-none-any.whl`, `siftelo-0.2.0.tar.gz` and
-`SHA256SUMS.txt`). Download all three into one folder, check the wheel and the source distribution against
-`SHA256SUMS.txt` first, then install the wheel into a new virtual environment with no network access. Do not mix them
-with the 0.1.0 release files.
+From the [`v0.2.0` GitHub release](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0). Download
+`siftelo-0.2.0-py3-none-any.whl` and `SHA256SUMS.txt` into one folder. The source distribution
+(`siftelo-0.2.0.tar.gz`) is optional; download it only if you want it, and check it the same way. Check each file
+against its line in `SHA256SUMS.txt` before you install. **If a hash does not match, do not install that file.** Download
+it again, and report the mismatch if it still does not match. Then install the wheel into a new virtual environment
+with no network access. Do not mix these files with the 0.1.0 release files.
 
 Windows (PowerShell):
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0-py3-none-any.whl, .\siftelo-0.2.0.tar.gz
+Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0-py3-none-any.whl
 Get-Content .\SHA256SUMS.txt
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\siftelo-0.2.0-py3-none-any.whl
@@ -56,6 +58,9 @@ python3 -m venv .venv
 .venv/bin/python -m pip install --no-index --no-deps ./siftelo-0.2.0-py3-none-any.whl
 .venv/bin/siftelo --version
 ```
+
+The Linux command checks each file you downloaded and skips the others. If it reports that no file was verified, the
+checksum file did not match any downloaded file; do not install until that is resolved.
 
 Expected output of the version command: `siftelo 0.2.0`. The full walk-through is `beta/START-HERE-SIFTELO.md`;
 the full install guide, including the source-tree route and troubleshooting, is `beta/INSTALLATION.md`.
@@ -97,19 +102,21 @@ Two different steps have two different results:
 
 - **Generating** the template (`siftelo template`) prints text and exits **0**. Exit 0 there means only that the text
   was printed. Nothing was read from a repository or checked.
-- **Checking** a copy of the template (`siftelo --project-root <repo> --handoff <file>`) exits **3** (review required)
-  while the Branch and HEAD values are empty and the items are `unknown`. It is never reported as verified. After you
-  fill in the values, the same check reports according to the exit-code table above.
+- **Checking** a copy of the template (`siftelo --project-root <repo> --handoff <file>`) normally exits **3** (review
+  required) under valid verification conditions, because its Branch and HEAD values are empty and its items are
+  `unknown`. A higher-priority result takes precedence: a contradiction (exit 1) or an input error (exit 2). An unfilled
+  copy is never reported as verified.
 
-If you keep the handoff inside the repository, the untracked file makes the working tree `dirty: yes` in the report.
-That is correct; keep the handoff outside the repository if you do not want it to.
+The handoff must be inside the approved project root (the `--project-root` folder). A handoff outside it exits 2.
+When the working-tree status is inspected successfully, an untracked handoff that Git does not ignore makes the report
+say `Working tree dirty: yes` (`dirty: true` in JSON). A handoff that Git ignores does not.
 
 The command accepts only the standard help options, `-h` and `--help`. Any other argument, such as `--format` or
 `--project-root`, is refused with exit 2.
 
-Create a new handoff file without overwriting an existing one. PowerShell (Windows PowerShell 5.1 or PowerShell 7).
-This writes UTF-8 without a byte-order mark, and it fails if `handoff.md` already exists. If `siftelo` is not on
-`PATH`, use the full path to `siftelo.exe` in the virtual environment:
+Create a new handoff file without overwriting an existing one, inside the project root. PowerShell (Windows PowerShell
+5.1 or PowerShell 7). This writes UTF-8 without a byte-order mark, and it fails if `handoff.md` already exists. If
+`siftelo` is not on `PATH`, use the full path to `siftelo.exe` in the virtual environment:
 
 ```powershell
 $path = Join-Path (Get-Location) 'handoff.md'
@@ -193,7 +200,7 @@ as written.
   and 3.13. Each of the six jobs ran 227 tests and passed, and each ran the offline install and the eight CLI
   demonstration checks.
 
-- **0.2.0 hosted run 46499949582 (published source at commit `56128a2`), GitHub-hosted Ubuntu and Windows, Python 3.11,
+- **0.2.0 [hosted run 46499949582](https://github.com/MdAbdurRazzaq/siftelo/actions/runs/46499949582) (published source at commit `56128a2`), GitHub-hosted Ubuntu and Windows, Python 3.11,
   3.12 and 3.13:** all six jobs passed. In each job the approved CI driver ran the 465-test suite in the repository and
   again from the extracted source distribution, and every driver check passed (including two clean-build wheel
   reproductions, the offline install, and the eight demonstration checks). The hosted logs record test counts, not skip

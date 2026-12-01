@@ -37,15 +37,19 @@ Do not point it at a repository you do not control without reading `SECURITY-GUI
 
 ## 4. Install
 
-Use the wheel, the source distribution and `SHA256SUMS.txt` from the `v0.2.0` release. Check both distribution
-files against `SHA256SUMS.txt` before you install. Each hash must match its line exactly.
+Download the wheel and `SHA256SUMS.txt` from the [`v0.2.0` release](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0).
+The source distribution is optional; download it only if you want it for the demonstration in section 5. Compare each
+downloaded file with its line in `SHA256SUMS.txt`. Each hash must match its line exactly.
+
+**Do not install a file after a checksum mismatch.** Download it again from the release page. If it still does not
+match, report it and stop.
 
 ### Windows (PowerShell)
 
 Run these in the folder that holds the release files:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0-py3-none-any.whl, .\siftelo-0.2.0.tar.gz
+Get-FileHash -Algorithm SHA256 .\siftelo-0.2.0-py3-none-any.whl
 Get-Content .\SHA256SUMS.txt
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\siftelo-0.2.0-py3-none-any.whl
@@ -57,8 +61,7 @@ Expected output of the last line: `siftelo 0.2.0`.
 ### Linux (bash)
 
 ```bash
-sha256sum siftelo-0.2.0-py3-none-any.whl siftelo-0.2.0.tar.gz
-grep -E 'siftelo-0.2.0(-py3-none-any\.whl|\.tar\.gz)$' SHA256SUMS.txt
+sha256sum -c SHA256SUMS.txt --ignore-missing
 python3 -m venv .venv
 .venv/bin/python -m pip install --no-index --no-deps ./siftelo-0.2.0-py3-none-any.whl
 .venv/bin/siftelo --version
@@ -72,7 +75,8 @@ source-tree route and troubleshooting, is `INSTALLATION.md`.
 ## 5. Five-minute synthetic demonstration
 
 The demonstration builds two made-up Git repositories, each with a `handoff.md` and a `manifest.json`. It touches no
-real project. The builder is in the source distribution, not in the wheel, so extract the source distribution first.
+real project. The builder is in the source distribution, not in the wheel, so the optional source distribution from
+section 4 is needed for it. Extract it first.
 Continue in the same folder as section 4 and use the same virtual environment.
 
 ### Windows (PowerShell)

@@ -9,8 +9,11 @@ point Siftelo at a repository you do not control.
 
 ## Supported versions
 
-The published 0.1.0 early beta and the published 0.2.0 prerelease. This document does not decide which of them is the
-supported version; that is an owner decision. No earlier version has been published.
+**Recommended supported version: 0.2.0**, published as the [`v0.2.0` GitHub prerelease](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0).
+This recommendation is **subject to owner approval**; until the owner approves it, it is not a support commitment.
+
+The published 0.1.0 early beta ([`v0.1.0`](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.1.0)) remains
+published and is not withdrawn. No earlier version has been published.
 
 ## Reporting a vulnerability
 
