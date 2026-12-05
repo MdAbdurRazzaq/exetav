@@ -1,7 +1,7 @@
 # Contributing to Siftelo
 
 Status: Siftelo 0.2.0 is published as a GitHub prerelease (`v0.2.0`), and 0.1.0 is the earlier published early beta.
-GitHub Issues are open for feedback on published versions. Contributions follow the proposal-first rule below.
+GitHub Issues are open for feedback on published versions. The source tree is the unpublished candidate `0.3.0rc1`; it is not a published version. Contributions follow the proposal-first rule below.
 
 ## Feedback and bug reports
 

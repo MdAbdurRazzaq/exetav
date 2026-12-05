@@ -145,3 +145,44 @@ when you know where the metadata lives.
 
 Before you change a branch or a revision, decide which repository state is authoritative. Then correct either the
 handoff or the repository, and run Siftelo again.
+
+## 9. Deployment and other external observations
+
+Something seen outside the repository, such as a production route, a dashboard or a hosted build, can be recorded as
+a file and linked as evidence. Siftelo then does only two things with it: it checks that the file exists, and, if a
+manifest gives a hash, it checks that the file still has the recorded bytes.
+
+- A present file, or a matching hash, shows that the file is unchanged since the hash was recorded. It does **not**
+  show that what the file says is true, and it does not show that it is still current.
+- Siftelo does not contact any server and does not verify deployment health, readiness, test success or security.
+- Record the observation in the file itself: the URL, the UTC time, the result, the method, and the commit.
+- Keep what the file says as a manifest claim with status `agent_reported`. It stays the author's claim, and while it
+  is under review the exit code is 3.
+- A sentence such as "the route is live" in the handoff prose is not parsed. A handoff made only of such prose and
+  matching `Branch:` and `HEAD:` lines exits 0, and that exit says nothing about the route.
+
+`beta/DEPLOYMENT-EVIDENCE-EXAMPLE.md` walks through a synthetic example (a merged commit, a production route that
+returned 404, an observation file, a manifest with its hash and an `agent_reported` claim) with the real exit codes:
+3 for the unaltered file, 1 once the file is altered. The example uses a reserved `.invalid` domain, and no request is made.
+
+## 10. Changed files in the report (0.3.0 candidate)
+
+The working-tree status is read from Git in its NUL-delimited form (`status --porcelain=v1 -z`). A changed path is
+reported exactly as Git names it. A name with a space, a quote, a backslash, a tab, a newline, a literal ` -> ` or
+a non-ASCII character is no longer quoted, unescaped or altered (before this change a backslash was rewritten as
+`/`). A byte that is not valid UTF-8 is not replaced by a lookalike character: it is kept and shown as an escape such
+as `\udcff`, with a note in the report. If Git's output is truncated or malformed, the status is treated as **not
+inspected** (`dirty` is `null`), never as a clean tree.
+
+When a reference in the handoff is stale and Git reports a **staged** rename from that path, the existing
+`suggestion` on that finding may name the new location. This is text only: the finding stays `stale`, the candidate
+is not checked as a reference and is never marked verified, and no count, exit code or JSON key changes. A Git
+rename report is a similarity heuristic, not proof that the file is the same file. Renames that are only committed
+(visible in `git diff` against an earlier revision), unstaged moves and files that Git did not pair produce no
+suggestion in this version.
+
+On a case-insensitive file system (the default on Windows and macOS) a reference with the wrong letter case, such as
+`Docs/Plan.md` for a file named `docs/plan.md`, used to resolve and count as present. It is now compared with the
+exact spelling on disk. A mismatch is `stale`; a path whose spelling cannot be established (for example a directory
+that cannot be listed, or a name that cannot be compared safely) is `unknown`. A reference to a directory is not
+inspected and stays `unknown` whatever its letter case. See `beta/LIMITATIONS.md`.

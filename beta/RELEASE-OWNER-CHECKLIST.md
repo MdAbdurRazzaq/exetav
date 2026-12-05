@@ -26,3 +26,16 @@ done only when the owner has verified it or approved it in writing.
 - The published 0.1.0 files are preserved. Do not mix 0.1.0 and 0.2.0 files or their checksums.
 - Version naming (L-22) is an open owner decision: the candidate uses the plain number `0.2.0`, with no pre-release
   suffix.
+
+## 0.3.0rc1 candidate: decisions still open (SIF-DEV-003)
+
+Nothing below has been done. Each item needs an explicit owner approval.
+
+1. Review `beta/RELEASE-NOTES-0.3.0.md` (draft) and the intentional behaviour changes in it.
+2. Approve a hosted validation run: commit or push a branch containing the candidate, then dispatch `ci-manual-validation` with the optional
+   macOS and Git 2.32.0 jobs. The new Git 2.32.0 job has never run.
+3. Decide the line-ending policy (`.gitattributes`, `beta/BUILD-PROCEDURE.md` section 6).
+4. Decide whether to publish 0.3.0 only as a GitHub release, or also to a package index. A package-index release needs: a name and
+   trademark decision, accounts with two-factor authentication, review of three new actions, two GitHub environments, pending
+   publishers, and a TestPyPI rehearsal with `0.3.0rc1` before any production upload (plan in the SIF-DEV-003 evidence).
+5. Approve the Handoff Lab fourth scenario and any website text separately.

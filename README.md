@@ -12,8 +12,14 @@ not to write to the repository or to any other file, and not to run commands or 
 repository; it runs only a fixed set of read-only Git commands (see `beta/SECURITY-GUIDANCE.md`). The test suite
 checks these behaviours for the cases it covers. It uses only the Python standard library.
 
-**New here?** Start with [`beta/START-HERE-SIFTELO.md`](beta/START-HERE-SIFTELO.md): install, a synthetic
+**New here?** Start with [`beta/START-HERE-SIFTELO.md`](https://github.com/MdAbdurRazzaq/siftelo/blob/main/beta/START-HERE-SIFTELO.md): install, a synthetic
 demonstration and the expected results, for Windows and Linux.
+
+**Release candidate (local, unpublished): this source tree is version `0.3.0rc1`.** The currently supported public release is still
+**0.2.0**, below. Nothing in this tree has been committed as a release, tagged, uploaded to a package index, or validated on
+hosted CI. The install instructions in this README install the public 0.2.0 from its release page. The candidate's changes
+are in `beta/RELEASE-NOTES-0.3.0.md` (a draft), how to inspect it is in `beta/INSTALLATION.md` section 9, and how it is
+built is in `beta/BUILD-PROCEDURE.md`.
 
 **Status: Siftelo 0.2.0 is published as the [GitHub prerelease `v0.2.0`](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0)** (published 2026-12-01; not on PyPI) and is the
 **actively supported version**. The earlier release, **0.1.0** (early public beta), remains published and unchanged;
@@ -223,6 +229,21 @@ identifiers in reports and test comments are kept as references.
 
 ## Tested and untested
 
+**0.3.0rc1 candidate (local, unpublished).** Evidence, in order of independence:
+
+- Windows 11, Python 3.13.3, Git 2.52.0 (agent-reported, produced in this workspace): 713 tests, 696 passed, 17 skipped
+  (POSIX-only file names and permission bits, and two case-sensitive-file-system tests), 0 failures. The extracted
+  source distribution ran the same 713 tests (18 skipped: the CI-driver test needs `beta/proposed-ci`, which the sdist
+  does not carry). The strengthened differential against the v0.2.0 source: 34 cases, 23 identical, 11 expected
+  differences, 0 unexpected.
+- Linux, Python 3.13.5, Git 2.47.3 (independent review of SIF-DEV-002B, not produced in this workspace): the 705-test
+  predecessor of this candidate, 677 passed, 28 skipped, 0 failures. The 8 version-consistency tests added for
+  `0.3.0rc1` have not run on Linux. The two skip sets (17 Windows, 28 Linux) do not overlap.
+- **Not run for the candidate:** GitHub-hosted runners, macOS, Python 3.11 and 3.12, Git 2.32 and every Git other than
+  2.52.0 and 2.47.3, and a complete Linux differential. A hosted validation plan awaits the owner's approval.
+
+The tables and bullets below were recorded for 0.2.0 and 0.1.0 and are kept as written.
+
 | item | status |
 |---|---|
 | Python | 0.2.0 hosted run 46499949582: 3.11.9, 3.12.10 and 3.13.17 on Windows; 3.11.18, 3.12.16 and 3.13.18 on Ubuntu (all six jobs passed). 0.2.0 local: 3.13.3 (Windows 11, agent-reported) and 3.13.5 (Linux, independent review). Not run for 0.2.0 locally: 3.11 and 3.12. |
@@ -290,6 +311,15 @@ The most important limits (full list in `beta/LIMITATIONS.md`):
 - Every `HEAD:`, `Commit:` and `SHA:` line is a claim about the **current** revision. Historical revisions have no
   syntax and are not read (`beta/QUICKSTART.md`, section 4.2).
 - Submodules are not inspected. Reports are heuristic and may miss unusual phrasing.
+- **0.3.0 candidate (unreleased).** Changed file names are read exactly from Git's NUL-delimited status. A reference
+  whose letter case differs from the file system's stored name is now `stale` (it used to verify on Windows and
+  macOS), and one whose spelling cannot be established is `unknown`; a reference to a directory is still not
+  inspected (`unknown`). A stale reference may show a staged-rename
+  candidate as a suggestion; that is text only and proves nothing. Details: `beta/LIMITATIONS.md`.
+- A file that exists, or whose SHA-256 matches a recorded hash, is **not** evidence that what it says is true or
+  current. Siftelo does not verify deployment health, readiness, test success or security. See
+  `beta/DEPLOYMENT-EVIDENCE-EXAMPLE.md` for a synthetic example (a `404` observation: exit 3, then exit 1 once the
+  file is altered).
 
 ## Tests
 
@@ -299,7 +329,7 @@ Standard `unittest`, using temporary synthetic Git repositories:
 python -m unittest discover -s tests
 ```
 
-The suite contains 465 tests. Tests that need one platform are skipped on the other. On the Windows 11 machine
+The suite contains 713 tests (465 in 0.2.0). Tests that need one platform are skipped on the other. On the Windows 11 machine
 used for the candidate (agent-reported), the 5 POSIX permission-bit tests are skipped and the 4 tests that remove access
 with a Windows ACL run. The accepted v0.2.0 independent Linux validation (Linux, Python 3.13.5, Git 2.47.3, unprivileged
 account) ran the 5 POSIX permission-bit tests, and they passed; its 5 skips were Windows-only tests (see "Tested and
@@ -316,4 +346,5 @@ distribution alongside `LICENSE`. The owner has given a good-faith confirmation 
 ## Scope
 
 A local proof of value for a beta. It does not include an MCP adapter, a database, a dashboard,
-cloud sync, test execution, or readiness certification. It is not published on PyPI.
+cloud sync, test execution, or readiness certification. It is not published on PyPI. A possible PyPI release is
+prepared but not authorised: nothing has been uploaded, no account or publisher exists, and the name is not reserved.

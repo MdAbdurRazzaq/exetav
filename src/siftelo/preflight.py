@@ -30,7 +30,7 @@ import posixpath
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
-from . import gitinspect
+from . import casecheck, gitinspect, suggest
 from .handoff import HandoffDocument, Reference, parse_handoff
 from .manifest import Manifest, ManifestError, load_manifest
 from .paths import PathSafetyError, resolve_within
@@ -155,7 +155,7 @@ def _sha256_file(path: Path) -> tuple[str | None, str | None]:
 
 def _check_repository(report: PreflightReport, root: Path, handoff: HandoffDocument,
                       manifest: Manifest | None, findings: list[Finding],
-                      allow_external_git_metadata: bool = False) -> None:
+                      allow_external_git_metadata: bool = False) -> gitinspect.RepoState:
     repo = gitinspect.inspect_repository(root, allow_external_git_metadata=allow_external_git_metadata)
     inspected = repo.status_inspected is True
     report.repository = {
@@ -178,12 +178,12 @@ def _check_repository(report: PreflightReport, root: Path, handoff: HandoffDocum
     if not repo.is_repo:
         findings.append(Finding("unknown", "repository", "git", "project root is not an inspectable Git repository",
                                 "repository", "Point --project-root at a directory that holds its own .git."))
-        return
+        return repo
     if repo.blocked_reason:
         # Trust boundary: nothing beyond discovery was run, so no revision or status claim is made.
         findings.append(Finding("unknown", "repository", "git-metadata", _clip(repo.blocked_reason),
                                 "repository", "Review the metadata location; approve it explicitly if it is expected."))
-        return
+        return repo
 
     if repo.root and Path(repo.root).resolve() != root.resolve():
         # HEAD, branch and status belong to the enclosing repository. Comparing the handoff
@@ -194,7 +194,7 @@ def _check_repository(report: PreflightReport, root: Path, handoff: HandoffDocum
         findings.append(Finding("unknown", "repository", "working-tree",
                                 "revision and working-tree checks skipped: project root is not the repository root",
                                 "repository", "Run the preflight from the repository root."))
-        return
+        return repo
 
     expected_heads = []
     if manifest and manifest.expected_head:
@@ -281,17 +281,57 @@ def _check_repository(report: PreflightReport, root: Path, handoff: HandoffDocum
                                 _clip(f"{len(repo.changed_files)} changed or untracked path(s){more}: {shown}"),
                                 "repository",
                                 "Uncommitted changes are not covered by the recorded revision; review them."))
+    return repo
 
 
-def _resolve_link(root: Path, handoff_rel: str, target: str) -> Path:
-    """Resolve a Markdown link relative to the handoff's own directory, inside `root` only."""
+def _link_relative(handoff_rel: str, target: str) -> str:
+    """The root-relative POSIX path a Markdown link names, relative to the handoff's own directory."""
     if target.startswith(("/", "\\")) or PurePosixPath(target).is_absolute():
         raise PathSafetyError(f"absolute link target rejected: {target!r}")
     base = PurePosixPath(handoff_rel).parent.as_posix()
     joined = posixpath.normpath(posixpath.join(base, target.replace("\\", "/")))
     if joined == ".." or joined.startswith("../"):
         raise PathSafetyError(f"link escapes approved root: {target!r}")
-    return resolve_within(root, joined)
+    return joined
+
+
+def _resolve_link(root: Path, handoff_rel: str, target: str) -> Path:
+    """Resolve a Markdown link relative to the handoff's own directory, inside `root` only."""
+    return resolve_within(root, _link_relative(handoff_rel, target))
+
+
+def _handoff_directory_prefix(handoff_rel: str, joined: str) -> int:
+    """How many leading components of a link's path are the handoff's own directory, as given on the command line.
+
+    Those components were not written in the handoff, so their spelling is not checked (SIF-B18)."""
+    count = 0
+    for base_part, part in zip(PurePosixPath(handoff_rel).parent.parts, PurePosixPath(joined).parts):
+        if base_part != part:
+            break
+        count += 1
+    return count
+
+
+def _spelling_finding(category: str, subject: str, what: str, case: casecheck.CaseResult,
+                      evidence: str) -> Finding | None:
+    """SIF-B18: a finding when the path's letter case could not be shown to be portable, else None.
+
+    A positively established case mismatch is `stale` (the same handoff is stale on a case-sensitive checkout).
+    Anything uncertain is `unknown`; nothing uncertain is ever `verified_metadata`.
+    """
+    if case.outcome == casecheck.EXACT:
+        return None
+    if case.outcome == casecheck.MISMATCH:
+        return Finding("stale", category, subject,
+                       _clip(f"{what} exists only with a different letter case; on disk: {case.actual}"), evidence,
+                       "Spell the path exactly as it is on disk, or rename the file. The current spelling "
+                       "resolves only on case-insensitive file systems.")
+    if case.outcome == casecheck.UNREADABLE and case.error is not None:
+        return _unexaminable(category, subject, case.error, evidence)
+    return Finding("unknown", category, subject,
+                   _clip(f"{what} resolves, but its exact letter case on disk could not be confirmed: {case.reason}"),
+                   evidence, "Compare the spelling with the real file name yourself. Unknown means this check "
+                             "could not confirm the spelling, not that it is wrong.")
 
 
 def _unexaminable(category: str, subject: str, exc: OSError, evidence: str) -> Finding:
@@ -301,13 +341,21 @@ def _unexaminable(category: str, subject: str, exc: OSError, evidence: str) -> F
                    "Check the permissions of the path; its state is unknown.")
 
 
-def _check_one_reference(root: Path, handoff_rel: str, ref: Reference, findings: list[Finding]) -> None:
+def _present(path: Path) -> bool:
+    """True when something exists at `path`; an access failure counts as present (it is not known to be missing)."""
+    try:
+        return path.exists()
+    except OSError:
+        return True
+
+
+def _check_one_reference(root: Path, handoff_rel: str, ref: Reference, findings: list[Finding],
+                         verifier: casecheck.CaseVerifier | None = None,
+                         suggester: suggest.RenameSuggester | None = None) -> None:
     evidence = f"handoff:{ref.line}"
     try:
-        if ref.kind == "link":
-            resolved = _resolve_link(root, handoff_rel, ref.target)
-        else:
-            resolved = resolve_within(root, ref.target)
+        relative = _link_relative(handoff_rel, ref.target) if ref.kind == "link" else ref.target
+        resolved = resolve_within(root, relative)
     except PathSafetyError as exc:
         findings.append(Finding("rejected", "reference", ref.target, _clip(str(exc)), evidence,
                                 "Use a path inside the project root."))
@@ -322,24 +370,39 @@ def _check_one_reference(root: Path, handoff_rel: str, ref: Reference, findings:
         findings.append(_unexaminable("reference", ref.target, exc, evidence))
         return
     if not exists:
+        advice = "Update or remove the reference in the handoff."
+        if suggester is not None:  # SIF-B02: advisory text only; the finding stays stale
+            advice = suggester.extend(advice, relative)
         findings.append(Finding("stale", "reference", ref.target,
-                                "referenced path does not exist", evidence,
-                                "Update or remove the reference in the handoff."))
-    elif is_dir:
+                                "referenced path does not exist", evidence, advice))
+        return
+    if is_dir:
+        # A directory is not inspected, so its spelling is not a claim this check makes either: the outcome is the
+        # v0.2.0 one, whatever the letter case (SIF-DEV-002A R05). Only files get the exact-spelling check below.
         findings.append(Finding("unknown", "reference", ref.target,
                                 "referenced path is a directory; not inspected", evidence))
-    else:
-        findings.append(Finding("verified_metadata", "reference", ref.target,
-                                "referenced file exists", evidence))
+        return
+    if verifier is not None:  # SIF-B18: the spelling must be exact, not merely resolvable
+        prefix = _handoff_directory_prefix(handoff_rel, relative) if ref.kind == "link" else 0
+        problem = _spelling_finding("reference", ref.target, "referenced path",
+                                    verifier.verify(Path(relative).parts, trusted_prefix=prefix), evidence)
+        if problem is not None:
+            findings.append(problem)
+            return
+    findings.append(Finding("verified_metadata", "reference", ref.target,
+                            "referenced file exists", evidence))
 
 
 def _check_references(root: Path, handoff: HandoffDocument, handoff_rel: str,
-                      findings: list[Finding]) -> None:
+                      findings: list[Finding], verifier: casecheck.CaseVerifier | None = None,
+                      suggester: suggest.RenameSuggester | None = None) -> None:
     for ref in handoff.references:
-        _check_one_reference(root, handoff_rel, ref, findings)
+        _check_one_reference(root, handoff_rel, ref, findings, verifier, suggester)
 
 
-def _check_manifest_evidence(root: Path, manifest: Manifest, findings: list[Finding]) -> None:
+def _check_manifest_evidence(root: Path, manifest: Manifest, findings: list[Finding],
+                             verifier: casecheck.CaseVerifier | None = None,
+                             suggester: suggest.RenameSuggester | None = None) -> None:
     for i, entry in enumerate(manifest.evidence):
         evidence = f"manifest:evidence[{i}]"
         try:
@@ -357,9 +420,17 @@ def _check_manifest_evidence(root: Path, manifest: Manifest, findings: list[Find
             findings.append(_unexaminable("evidence", entry.path, exc, evidence))
             continue
         if not is_file:
-            findings.append(Finding("stale", "evidence", entry.path, "evidence file is missing", evidence,
-                                    "Regenerate the evidence file or correct the manifest path."))
+            advice = "Regenerate the evidence file or correct the manifest path."
+            if suggester is not None and not _present(resolved):  # a directory is not "missing": no suggestion
+                advice = suggester.extend(advice, entry.path)
+            findings.append(Finding("stale", "evidence", entry.path, "evidence file is missing", evidence, advice))
             continue
+        if verifier is not None:  # SIF-B18: checked before hashing, so a wrongly cased path is never "matched"
+            problem = _spelling_finding("evidence", entry.path, "evidence file",
+                                        verifier.verify(Path(entry.path).parts), evidence)
+            if problem is not None:
+                findings.append(problem)
+                continue
         if entry.sha256 is None:
             findings.append(Finding("verified_metadata", "evidence", entry.path,
                                     "evidence file exists; no hash recorded", evidence))
@@ -452,6 +523,30 @@ def _relative_to_root(root: Path, given: str | Path, what: str) -> str:
     return str(rel).replace("\\", "/")
 
 
+def _rename_suggester(root: Path, repo: gitinspect.RepoState,
+                      handoff_rel: str, manifest_rel: str | None) -> suggest.RenameSuggester | None:
+    """A rename suggester, only when the working-tree status was inspected for exactly this project root.
+
+    The suggester builds its own `CaseVerifier` (own bounds, own cache). It must never share the verifier of the
+    primary checks: advisory text may not spend the budget that decides a finding's status (SIF-DEV-002A R02).
+
+    Anything less (not a repository, blocked metadata, a blocked config audit, a failed or malformed status,
+    an enclosing repository) means the rename records cannot be trusted, so there is no suggester.
+    """
+    if not (repo.is_repo and repo.status_inspected and not repo.blocked_reason and repo.root):
+        return None
+    if Path(repo.root).resolve() != root.resolve():
+        return None
+    excluded: set[Path] = set()
+    for rel in (handoff_rel, manifest_rel):
+        if rel:
+            try:
+                excluded.add(resolve_within(root, rel))
+            except (PathSafetyError, OSError):
+                pass
+    return suggest.RenameSuggester(root, suggest.rename_index(repo.changed_files), excluded=excluded)
+
+
 def run_preflight(project_root: str | Path, handoff_path: str | Path,
                   manifest_path: str | Path | None = None, *,
                   allow_external_git_metadata: bool = False) -> PreflightReport:
@@ -491,6 +586,7 @@ def run_preflight(project_root: str | Path, handoff_path: str | Path,
     handoff = parse_handoff(raw.decode("utf-8", errors="replace"), handoff_rel)
 
     manifest = None
+    manifest_rel: str | None = None
     if manifest_path is not None:
         try:
             manifest_rel = _relative_to_root(root, manifest_path, "manifest")
@@ -507,10 +603,12 @@ def run_preflight(project_root: str | Path, handoff_path: str | Path,
             return report
 
     findings: list[Finding] = []
-    _check_repository(report, root, handoff, manifest, findings, allow_external_git_metadata)
-    _check_references(root, handoff, handoff_rel, findings)
+    verifier = casecheck.CaseVerifier(root)  # one set of work bounds for the whole run (SIF-B18)
+    repo = _check_repository(report, root, handoff, manifest, findings, allow_external_git_metadata)
+    suggester = _rename_suggester(root, repo, handoff_rel, manifest_rel)
+    _check_references(root, handoff, handoff_rel, findings, verifier, suggester)
     if manifest:
-        _check_manifest_evidence(root, manifest, findings)
+        _check_manifest_evidence(root, manifest, findings, verifier, suggester)
     _check_claims_and_approvals(handoff, manifest, findings)
     _check_blockers(handoff, findings)
     _check_checked_items(handoff, findings)

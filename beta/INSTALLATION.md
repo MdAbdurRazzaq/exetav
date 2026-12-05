@@ -1,5 +1,7 @@
 # Siftelo 0.2.0: installation
 
+> **Release-candidate note (SIF-DEV-003).** This source tree is the local, unpublished release candidate `0.3.0rc1`. The currently supported public release is **0.2.0** (GitHub prerelease `v0.2.0`). The instructions in sections 1 to 8 install the public 0.2.0 from its release page and stay correct until 0.3.0 is published. To inspect the local candidate, use section 9.
+
 Status: Siftelo 0.2.0 is published as the GitHub prerelease `v0.2.0` (published 2026-12-01). It is not on PyPI or any
 other package index. The v0.2.0 release page is the current status. Older pre-publication wording in this guide is
 historical.
@@ -190,3 +192,19 @@ Or delete the virtual environment folder.
 | The Repository section shows `Working tree dirty: unknown (not inspected)` | The working tree was not inspected, so the tool makes no claim about it. The `Why not inspected:` line gives the reason. `unknown` never means clean. |
 | `pip` tries to reach the network | You used `pip install .` or `pip wheel` without `--no-build-isolation`. Use the commands in sections 2.3 or 3. |
 | Exit 3 on the demonstration builds | Expected: the handoffs list pending approvals and unverified claims. Exit 3 is not a failure. |
+
+## 9. Inspecting the local 0.3.0rc1 candidate (reviewers only)
+
+The candidate is not published, so there is no download page, no release `SHA256SUMS.txt` and no package-index name for it.
+This section is for a reviewer who was handed the candidate files directly. Do not give these files to end users.
+
+1. Put `siftelo-0.3.0rc1-py3-none-any.whl` and the `SHA256SUMS.txt` that came with it in one new folder. Obtain the expected
+   checksum from the person who built the candidate over a channel that is separate from the files themselves.
+2. Verify the wheel exactly as in section 2.2, using the candidate's file name. **Do not install if the check fails.**
+3. Install into a new virtual environment offline, as in section 2.3: `python -m pip install --no-index --no-deps <wheel>`.
+4. Check: `siftelo --version` must print `siftelo 0.3.0rc1`; `siftelo --help` exits 0. The report `schema_version` is still 3.
+5. The checksum is specific to one build. A wheel built on another operating system or from another commit can differ and
+   still be correct; see `beta/BUILD-PROCEDURE.md` for what is and is not reproducible.
+
+Installing from a package index (`pip install siftelo`) does not work today for any version. If a release is ever published
+there, this guide will be updated; until then any such command would not find the project.

@@ -1,5 +1,7 @@
 # Siftelo 0.2.0: feedback instructions
 
+> **Release-candidate note (SIF-DEV-003).** This source tree is the local, unpublished release candidate `0.3.0rc1`. The currently supported public release is **0.2.0** (GitHub prerelease `v0.2.0`). Feedback on the candidate is welcome only after it is published; until then report problems against 0.2.0.
+
 Thank you for testing Siftelo. Feedback is most useful when it is specific and when it is safe to share.
 
 ## Where to send feedback

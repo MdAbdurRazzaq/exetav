@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "siftelo"
-version = "0.2.0"
+version = "0.3.0rc1"
 description = "Siftelo: clarity before action. A read-only preflight that checks whether an agent handoff still matches its Git repository. Not a sandbox for untrusted repositories."
 readme = "README.md"
 # SPDX expression (PEP 639). The copyright notice is in NOTICE (Copyright 2026 Marsh).
@@ -21,6 +21,13 @@ classifiers = [
 ]
 requires-python = ">=3.11"
 dependencies = []  # standard library only
+
+[project.urls]
+# Public repository links only; no personal contact details (SIF-DEV-003).
+Homepage = "https://github.com/MdAbdurRazzaq/siftelo"
+Source = "https://github.com/MdAbdurRazzaq/siftelo"
+Issues = "https://github.com/MdAbdurRazzaq/siftelo/issues"
+Security = "https://github.com/MdAbdurRazzaq/siftelo/blob/main/SECURITY.md"
 
 [project.scripts]
 siftelo = "siftelo.cli:main"

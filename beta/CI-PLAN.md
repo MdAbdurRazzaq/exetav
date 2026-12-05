@@ -1,5 +1,7 @@
 # Siftelo: continuous-integration plan (active, manual trigger only)
 
+> **Release-candidate note (SIF-DEV-003).** This source tree is the local, unpublished release candidate `0.3.0rc1`. The currently supported public release is **0.2.0** (GitHub prerelease `v0.2.0`). The workflow and driver were prepared for the candidate in SIF-DEV-003; they have **not** been run for it. Everything below that says "six jobs" and "465 tests" describes the 0.2.0 run; the changes for the candidate are listed in the section "Changes for the 0.3.0 candidate".
+
 Status: the workflow is in `.github/workflows/ci-manual-validation.yml` and has run twice on GitHub-hosted runners:
 run [45613575986](https://github.com/MdAbdurRazzaq/siftelo/actions/runs/45613575986) (0.1.0 history, all six jobs
 passed) and run [46499949582](https://github.com/MdAbdurRazzaq/siftelo/actions/runs/46499949582) (0.2.0 at commit
@@ -121,3 +123,25 @@ a pin needs owner review before the next hosted run.
 - GitHub parsed and ran the workflow in TRC-017. No local YAML parser has been run on it.
 - Generated setuptools metadata (`PKG-INFO`, `setup.cfg`, `*.egg-info`) stays in the sdist on purpose. It is normal
   setuptools output (TRC-013).
+
+## Changes for the 0.3.0 candidate (SIF-DEV-003; prepared, not run)
+
+- **Version.** The driver reads the version from `pyproject.toml`; there is no second copy. A test pins `pyproject.toml`, the
+  package `__version__` and the driver together.
+- **Inputs.** The clean copies are made with LF line endings, so a CRLF Windows checkout builds the same wheel as an LF checkout
+  (`--line-endings preserve` disables this for diagnosis). Cause and scope: `beta/BUILD-PROCEDURE.md`.
+- **Timeouts.** One unittest run may take 3600 s (the Windows 11 machine needed about 15 minutes for 705 tests; the 0.2.0 hosted
+  Windows driver step took 266 to 405 s for 465 tests, twice). The job limit is 60 minutes, up from 20.
+- **Test reporting.** Both test runs are verbose; each writes its log and a per-test skip inventory, and the driver fails if the
+  skip lines do not add up to the reported skip count or if the repository and the sdist ran different tests.
+- **Package checks.** Exact wheel member set, `RECORD` hashes, metadata (name, canonical PEP 440 version, `Requires-Python`,
+  licence expression and files, no `Requires-Dist`), no credential patterns or local development paths, sdist top-level
+  allow-list and forbidden path components, a clean environment holding only `siftelo`, and the new deployment-evidence
+  demonstration (exit 3, then 1).
+- **Differential.** With `--baseline-src` (an LF export of the `v0.2.0` tag's `src`), the driver runs the 90 harness self-tests and
+  the strengthened 34-case differential (`beta/proposed-ci/differential/`). The workflow passes it on every job.
+- **Optional jobs.** `include_macos` adds `macos-15` (Apple silicon) and `macos-15-intel` with Python 3.11 and 3.13, all standard
+  runners that are free for public repositories. `include_git_floor` adds `ubuntu-22.04` with Git 2.32.0 built from the
+  SHA-256-verified release tarball. Both default to off. The Git 2.32.0 job has never run; its build step may need adjusting.
+- **Unchanged.** Manual trigger only, `contents: read`, no secrets, no artifact upload, no cache, the two action pins (still the
+  latest releases, no published advisory), setuptools 84.2.1 with hashes (still the latest release, no published advisory).

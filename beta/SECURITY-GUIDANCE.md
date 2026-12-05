@@ -1,5 +1,7 @@
 # Siftelo 0.2.0: security guidance
 
+> **Release-candidate note (SIF-DEV-003).** This source tree is the local, unpublished release candidate `0.3.0rc1`. The currently supported public release is **0.2.0** (GitHub prerelease `v0.2.0`). The candidate adds one Git status option (`-z`) to the allowlisted status command and no other command. The guidance below applies to it unchanged.
+
 ## 1. Read this first
 
 Siftelo is **not a sandbox**. It reads a repository's configuration and metadata, and it runs a small fixed set

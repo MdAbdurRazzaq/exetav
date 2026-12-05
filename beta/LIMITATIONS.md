@@ -1,9 +1,17 @@
-# Siftelo 0.2.0: limitations and open issues
+# Siftelo limitations and open issues (public 0.2.0; local candidate 0.3.0rc1)
 
+> **Release-candidate note (SIF-DEV-003).** This source tree is the local, unpublished release candidate `0.3.0rc1`. The currently supported public release is **0.2.0** (GitHub prerelease `v0.2.0`). Rows and issues marked "0.3.0 candidate" describe the candidate. Everything else describes the public 0.2.0 and the earlier 0.1.0, and is kept as recorded.
 Claims here reflect what was tested. Anything not listed as tested is untested. Results labelled 0.1.0 are historical
 results for the published release and are kept as they were.
 
 ## 1. Tested and untested
+
+**0.3.0rc1 candidate (local, unpublished; SIF-DEV-003).** Windows 11, Python 3.13.3, Git 2.52.0 (agent-reported): 713 tests, 696
+passed, 17 skipped, 0 failures; the extracted sdist ran the same 713 (18 skipped, see `README.md`); 34-case differential against the
+v0.2.0 source: 23 identical, 11 expected, 0 unexpected. Linux, Python 3.13.5, Git 2.47.3 (independent review of the 705-test
+predecessor): 677 passed, 28 skipped; the 8 later version-consistency tests have not run on Linux. The 17 Windows skips and the 28
+Linux skips do not overlap. **Not run:** GitHub-hosted runners, macOS, Python 3.11 and 3.12, Git 2.32, any other Git, and a
+complete Linux differential (the independent review ran a focused four-case subset, 0 unexpected). The rows below describe 0.2.0.
 
 Rows that name 0.1.0 describe the published 0.1.0 release. For 0.2.0, hosted CI run 46499949582 (the published source at
 commit `56128a2`) passed all six jobs on GitHub-hosted Ubuntu and Windows runners with Python 3.11, 3.12 and 3.13. The
@@ -53,6 +61,51 @@ independent Linux review (465 tests discovered, 460 passed, 5 Windows-only skips
   line that starts with a key in unsupported emphasis (`**Branch: main**`, `*Branch:* main`), is reported as an
   `unknown` warning rather than ignored. Other Markdown (tables, HTML, links, double-backtick code, text in the
   middle of a sentence) is not interpreted, and a value is read from the first token on the line only.
+- **Changed file names are read exactly (0.3.0 candidate, SIF-B17).** Working-tree status is read with
+  `git status --porcelain=v1 -z`. Names are not quoted, unescaped or altered, and a backslash is no longer rewritten as
+  `/`. A byte that is not valid UTF-8 is kept as an escape such as `\udcff` and a note says so. Truncated or malformed
+  Git output, or a status pair that Git does not document (for example `?M`), makes the status "not inspected"
+  (`dirty` null), never a clean tree. The renderers still escape control and bracket characters in names; JSON keeps
+  the exact value. **Interoperability caveat:** that escape is a lone surrogate in a JSON string. It is valid JSON
+  syntax and Python and JavaScript parsers keep it, but RFC 8259 says the behaviour of software that receives such a
+  string is unpredictable, and a strict parser (one that insists on well-formed Unicode, as I-JSON does) may reject the
+  report or replace the character. Siftelo does not substitute a valid-looking character, and the schema is
+  unchanged. It affects only a changed file whose name is not valid UTF-8.
+- **Reference spelling is checked against the file system (0.3.0 candidate, SIF-B18).** This is an intentional change
+  of outcome. On a case-insensitive file system a reference whose letter case differs from the stored name (for example
+  `Docs/Plan.md` for `docs/plan.md`) was `verified_metadata`; it is now `stale`. A path whose exact spelling cannot be
+  established (a directory that cannot be listed, several entries that differ only by case, a name that differs by
+  Unicode normalization or a Windows short name, or a work limit) was `verified_metadata` and is now `unknown`.
+  A reference to a directory is not inspected, so its letter case is not checked either: it stays `unknown` ("a
+  directory; not inspected"), exactly as in 0.2.0, even when written with the wrong case (`Docs/` for `docs`).
+  A file beneath a wrongly cased directory (`Docs/plan.md`) is `stale`. Exactness is proved only by a directory entry
+  that equals the written name; the absence of a differently cased variant is never taken as proof (a file system
+  that ignores Unicode normalization or resolves short names would be accepted wrongly). Every directory on a
+  reference's path is therefore listed once, and that listing is cached.
+  Exit codes follow the existing rules (a new `stale` gives 1; a new `unknown` gives 3 unless a contradiction
+  takes precedence). On a case-sensitive file system an exactly spelled reference is unchanged, unless one of its
+  directories cannot be listed or exceeds a work limit; it is then `unknown`, as on any other file system. The check
+  is bounded (64 components per reference; 50,000 entries per directory; 250,000 entries and 1,000 directory scans
+  per run) and only reads directory entries and file identities (`stat`). It never opens a file. Case folding and
+  Unicode normalization nominate a candidate only; the operating system must confirm that two names are one object.
+  Tested on Windows 11 (NTFS, case-insensitive). The POSIX tests exist but were skipped on Windows in this workspace;
+  **no Linux or macOS run of this change is claimed.**
+- **Rename suggestions are advisory text only (0.3.0 candidate, SIF-B02).** When a reference is `stale` and Git
+  reports a **staged** rename from that path, the finding's existing `suggestion` may name the new location (at most 3
+  candidates; each must be a regular file inside the root, with exact spelling, and not the handoff or the manifest).
+  The finding stays `stale`; the candidate is not checked as a reference, never verified and never hashed; no count,
+  exit code, schema or JSON key changes. Git's rename pairing is a similarity heuristic, not proof of identity.
+  A suggestion checks its candidate with its own bounded verifier, never the one that decides the statuses of the
+  report, so requesting or not requesting suggestions cannot change any status, count, readiness or exit code, even
+  when a work limit is reached (a run can do up to twice the bounded listing work).
+  **Not suggested:** renames that are only committed, unstaged moves, files Git did not pair, a rename Git reports
+  as a copy, anything when status could not be inspected.
+- **Committed renames are deliberately not suggested (SIF-B02, deferred).** Finding them would need `git diff`
+  between an asserted revision and HEAD. That is a new Git command with open risks the project has not reviewed:
+  in a partial (promisor) clone a plain `git diff` may fetch missing objects from the remote (observed with Git
+  2.52.0 on a local partial clone: the default command started a fetch, and `--no-lazy-fetch`, which Git added in
+  2.45.0, made it fail instead), the option that prevents this does not exist in the 2.32 minimum, and repository
+  configuration, replace refs and large diffs each need their own bounds. No Git 2.32 run was possible here.
 - **Submodules are not inspected.**
 - **Alternates are always treated as external metadata.** Some forks and `--reference` clones need approval.
 - **Heuristic prose parsing.** Test-success claims are detected by pattern. A real claim phrased unusually is
@@ -87,7 +140,7 @@ Priority meanings:
 |---|---|---|---|---|
 | L-01 | A | **Done.** Apache-2.0 selected; `LICENSE`, `NOTICE` and SPDX metadata added. Copyright notice set to `Copyright 2026 Marsh` (owner-approved). **Good-faith rights and provenance confirmation recorded** (not an absolute warranty). | None open. | See section 5 of `LICENSING.md`. |
 | L-02 | A | **Partly.** Owner-reported: GitHub and preliminary web checks found no obvious exact-name conflict. PyPI and npm: no project or package named `siftelo` at the 2026-11-25 checks. Trademark, checked 2026-11-25: EUIPO basic word search for `siftelo` returned no trade marks (a control search for `apple` returned results, so the search worked). UK IPO similar-word search, first page of five (44 results in total): registered similar marks include FINTELO (UK00906632459, Classes 9, 41 and 42) and several SOFTEL marks; the other pages were not reviewed. USPTO word search returned no result. IP India was not searched. On 2026-11-25 the WIPO Global Brand Database page showed a verification challenge, which was not bypassed. **Owner-reported: preliminary WIPO searches were performed on 2026-11-30; their results are not recorded in this repository.** SIFTIA (Classes 42 and 35, owner MiWeb LLC) needs professional review. **Open.** **Current status:** the owner approved retaining the name `Siftelo` after preliminary screening, accepting residual naming uncertainty. This is **not** formal trademark clearance. | Name `Siftelo` not cleared for trademark use; FINTELO and SIFTIA need professional review. | Owner-led checks, including the IP India and WIPO searches, and professional review before any public listing or commercial use. |
-| L-06 | B | Open (documented as untested). | The Git 2.32 minimum is a design target, not a tested floor. | Test an older Git, or narrow the claim. |
+| L-06 | B | Open (documented as untested). **0.3.0 candidate (SIF-DEV-003):** only Git 2.52.0 (Windows) and 2.47.3 (Linux, independent) have run the candidate. A hosted Git 2.32.0 job, built from the checksum-verified release tarball, is prepared in the manual workflow but has not been run. | The Git 2.32 minimum is a design target, not a tested floor. | Test an older Git, or narrow the claim. |
 | L-08 | B | **Hosted-tested (TRC-017).** Python 3.11 and 3.12 passed the full driver on GitHub-hosted Windows and Ubuntu runners. Not run on a local machine. **Current (0.2.0):** hosted run [46499949582](https://github.com/MdAbdurRazzaq/siftelo/actions/runs/46499949582) on commit `56128a2` passed all six jobs (Python 3.11, 3.12 and 3.13 on GitHub-hosted Windows and Ubuntu). | The hosted evidence covers one commit and one manual run for each release. | Run the hosted matrix again for any later release, and record the run ID and the six job results. |
 | L-09 | B | **Addressed.** This repository holds no historical archives or `handoff.md`; neither is in the sdist or the wheel. | None in this repository. | Keep development material out of any release package. |
 | L-10 | B | Open (watch item). | Windows executable lookup from the current directory. One probe did not reproduce it. | Keep as a watch item. Resolving `git` to a full path once at start is a possible follow-up. |
@@ -103,11 +156,14 @@ Priority meanings:
 | L-20 | C | Open. | Some invisible or visually altering characters are shown as they are. Bare URLs are not neutralised in prose. | Accept for a human-read terminal report. |
 | L-21 | A | **Updated.** The CI workflow is manual-only, in `.github/workflows/`. Its first hosted run (run 45613575986, 0.1.0 history) and its 0.2.0 hosted run (run 46499949582) each passed all six jobs. Actions are pinned to full commit SHAs (checkout v7.0.1, setup-python v7.1.0, both node24). Their code was inspected statically. **Current status:** the owner reviewed the pinned actions and approved them for the completed hosted validation. The install uses setuptools 84.2.1, hash-checked and binary only, and `pyproject.toml` requires 84.1.0 or newer. Hosted runs are limited to the zero-spend, no-payment-method account: Actions stops once the included compute is used, rather than billing. | Two manual hosted runs have passed (runs 45613575986 and 46499949582). Any change to the pinned actions needs owner review before the next hosted run. | See `CI-PLAN.md` and `proposed-ci/`. |
 | L-22 | B | **Resolved for 0.2.0.** Versions `0.1.0` and `0.2.0` are plain release numbers. The 0.2.0 release is published as `v0.2.0` with plain version `0.2.0` and no pre-release suffix, and it is marked as a GitHub prerelease. | None for 0.2.0. The owner approved the plain name for the published assets. | Any future change to version naming is an owner decision, made before any upload, since a suffix changes file names. |
-| L-23 | B | **New.** Source distribution archive bytes are not reproducible (member contents and names are). | A gzip timestamp and generated metadata carry build time. | Accept and report the content hash, as TRC-013 recommended. |
+| L-23 | B | **New.** Source distribution archive bytes are not reproducible (member contents and names are). **Cause measured (SIF-DEV-003):** setuptools 84.2.1 gives the tar members the modification time of the copied files, not `SOURCE_DATE_EPOCH`, and the gzip header carries the build time. Member names, modes, sizes and contents are identical across builds, and the CI driver now checks a digest over exactly those. | A gzip timestamp and tar member times carry build time. | Accept; compare the member digest in `BUILD-REPORT.json`, not the archive hash. |
 | L-24 | B | **New.** The JSON `schema` string and the module, command and distribution names changed (TraceCue to Siftelo). | Consumers that match them must update. | Documented in `README.md` ("Name and compatibility"). |
-| L-25 | B | **New (TRC-019).** Wheel bytes depend on the checkout's line endings. The hosted Windows wheel (CRLF checkout) differs from the Linux hosted wheel and from the LF build. The canonical release wheel is built from LF source. **Current (0.2.0):** the published wheel and sdist are the canonical local packages. The hosted runs of run 46499949582 produced wheel and sdist archive checksums that differ from the published assets on both runners. Cross-platform byte-for-byte reproducibility is not established. | A rebuild from a CRLF Windows checkout gives a different wheel hash. | Publish checksums for the canonical wheel and document the difference. A line-ending policy needs its own approval. |
+| L-25 | B | **Cause determined (SIF-DEV-003, SIF-B14; see `BUILD-PROCEDURE.md`).** The published 0.2.0 wheel (`1ded5df1...`) is reproduced byte for byte by building the `v0.2.0` commit from LF source on Windows 11 with setuptools 84.2.1 and `SOURCE_DATE_EPOCH` set to the commit time. The same commit built from a CRLF checkout gives `86fd9fa8...`: 13 of 17 wheel members differ (ten modules, `LICENSE`, `NOTICE` and `RECORD`). The earlier "LF" rebuild that gave `86fd9fa8...` was in fact built from CRLF files: `git archive` applies the system `core.autocrlf=true` of Git for Windows. A second, separate cause of cross-platform difference is that setuptools writes `METADATA` in text mode, so it carries CRLF when built on Windows (as in the published wheel); a Linux build is expected to differ for that reason alone (not run here). The 0.3.0 driver builds from LF copies of the inputs. **Original entry (TRC-019):** Wheel bytes depend on the checkout's line endings. The hosted Windows wheel (CRLF checkout) differs from the Linux hosted wheel and from the LF build. The canonical release wheel is built from LF source. **Current (0.2.0):** the published wheel and sdist are the canonical local packages. The hosted runs of run 46499949582 produced wheel and sdist archive checksums that differ from the published assets on both runners. Cross-platform byte-for-byte reproducibility is not established. | A rebuild from a CRLF Windows checkout gives a different wheel hash. | Publish checksums for the canonical wheel and document the difference. A line-ending policy needs its own approval. |
 | L-26 | C | **New (TRC-024C), decision recorded.** Deferred. | Markdown output shows a backslash as `\x5c` when it would otherwise combine with the next characters into an escape. A Windows path such as `C:\new` is therefore shown as `C:\x5cnew`, which is harder to read. The escaping protects terminal and Markdown output and is kept. | Defer. A narrower change would need its own review, because it touches the escaping that protects output. JSON output is unaffected and keeps exact bytes. |
 | L-27 | C | **New (TRC-024C).** `siftelo template` prints an unfilled handoff template and exits 0 only because the text was printed. It is a starter aid only. | Checking an unfilled copy normally exits 3 (review required) under valid verification conditions, unless a contradiction (exit 1) or an input error (exit 2) takes precedence. Its output is not a check and shows nothing as verified. | Keep it documented as a starter aid. Its exact text is fixed in `src/siftelo/template.py`. |
+| L-28 | B | **New (SIF-DEV-003).** The candidate is not validated on macOS, on Python 3.11 or 3.12, on Git 2.32, or on any hosted runner. | Only Windows 11 (agent-reported) and a Linux independent review of the predecessor have run it. | Owner-approved hosted validation (manual workflow with the optional macOS and Git 2.32.0 jobs); see `CI-PLAN.md`. |
+| L-29 | B | **New (SIF-DEV-003).** The wheel bytes of a release depend on the operating system and the release commit. The release commit's time is the build time stamp, so the candidate's checksums are not the final release's checksums. | A wheel built on Linux differs from one built on Windows (`METADATA` newline); a later commit changes the time stamp. | The release wheel is the file built by the release workflow from the tagged commit, and its checksum is recorded in that run. Do not present a locally built file as the same file. |
+| L-30 | C | **New (SIF-DEV-003).** No package-index release exists. The name `siftelo` returned HTTP 404 on PyPI and TestPyPI on 2026-12-05, which reserves nothing and clears no trademark. | Another party could register the name at any time. | Owner decisions listed in the publication plan; nothing has been created or uploaded. |
 
 ## 4. Not in scope
 

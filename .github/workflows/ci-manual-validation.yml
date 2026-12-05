@@ -1,28 +1,56 @@
 # ACTIVE, MANUAL ONLY. Activated in TRC-017 after owner approval. It runs only when started by hand from the
-# Actions tab (workflow_dispatch). Hosted results are recorded in the TRC-017 evidence report, not in this file.
+# Actions tab (workflow_dispatch). Hosted results are recorded in the evidence report of the run, not in this file.
 #
 # Purpose: manually triggered compatibility validation on GitHub-hosted runners.
-#   Python 3.11, 3.12 and 3.13 on ubuntu-latest and windows-latest (6 jobs).
+#   Always:        Python 3.11, 3.12 and 3.13 on ubuntu-latest and windows-latest (6 jobs).
+#   Optional:      include_macos     -> Python 3.11 and 3.13 on macos-15 (Apple silicon) and macos-15-intel (4 jobs)
+#                  include_git_floor -> Git 2.32.0 (the documented minimum) built from the checksum-verified release
+#                                       tarball on ubuntu-22.04 with Python 3.13 (1 job). Git 2.32.0 is built WITHOUT
+#                                       HTTP(S) transport (NO_CURL=1) and is activated only after the baseline tag
+#                                       was fetched and verified with the runner's own Git (SIF-DEV-003A, R07).
+#   Both options default to off, so a plain dispatch runs exactly the six jobs of the 0.2.0 run (46499949582).
 # Triggers: workflow_dispatch only. There is no push or pull_request trigger.
 # Permissions: contents: read. No secrets, no deployment or publication credentials.
 # No artifact upload and no cache. Results are read from the job logs.
-# Each job logs the runtime versions, the unit test counts and the distribution SHA-256 checksums.
+# Each job logs the runtime versions, the unit test counts for both test runs, the per-test skip inventory, the
+# distribution SHA-256 checksums and the differential result (SIF-DEV-003).
 #
-# Pinned actions (full commit SHAs, release tags as comments):
+# Pinned actions (full commit SHAs, release tags as comments; both re-verified as the latest releases on 2026-12-05,
+# with no published GitHub advisory affecting them):
 #   actions/checkout v7.0.1 (node24)      3d3c42e5aac5ba805825da76410c181273ba90b1
 #   actions/setup-python v7.1.0 (node24)  6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
 # Scope of the action review (TRC-016B): the bundled entry points dist/index.js (checkout),
 # dist/setup/index.js and dist/cache-save/index.js (setup-python) and their @actions/* dependencies were
-# inspected statically. The bundles were not built from source here and were not executed. Owner review of the
-# action code at these commits is still required before activation.
+# inspected statically. The bundles were not built from source here and were not executed. The owner reviewed the
+# action code at these commits for run 46499949582. The pins are unchanged, so no new action review is needed.
 #
 # Build backend: setuptools 84.2.1, installed from PyPI with hash checking (wheel sha256 ca140b45...), binary only.
-# The advisories affecting earlier releases (80.9.0 and others) are fixed in 84.1.0 and later.
+# 84.2.1 is the latest release and has no published advisory (checked 2026-12-05). The advisories affecting earlier
+# releases are fixed in 84.1.0 and later.
+#
+# Baseline export (SIF-DEV-003A): the files are extracted with `(cd DIR && tar -x)`, never `tar -C "$RUNNER_TEMP/..."`.
+# On a Windows runner RUNNER_TEMP is a drive path with backslashes, and GNU tar in Git Bash rejects it as a -C argument
+# (reproduced locally: "tar: C\:\\Users...: Cannot open"); the shell's own `cd` accepts it.
+#
+# Timeouts (SIF-DEV-003): the suite has 713 tests, up from 465. The 0.2.0 hosted Windows driver step took 266 to 405
+# seconds; scaled by the test count and the added differential, about 10 to 15 minutes is expected, and a local
+# Windows 11 machine needed about 15 minutes for one suite run. The job limit is therefore 60 minutes. Public
+# repositories use standard runners at no charge (GitHub billing documentation, checked 2026-12-05); the macOS
+# labels below are standard runners. Do not change them to -large or -xlarge labels, which are billed.
 
 name: ci-manual-validation
 
 on:
   workflow_dispatch:
+    inputs:
+      include_macos:
+        description: "Also run the macOS jobs (macos-15 arm64 and macos-15-intel; Python 3.11 and 3.13)"
+        type: boolean
+        default: false
+      include_git_floor:
+        description: "Also run the Git 2.32.0 job (built from the checksum-verified release tarball)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,7 +63,7 @@ jobs:
   validate:
     name: validate (${{ matrix.os }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 60
     permissions:
       contents: read
     strategy:
@@ -68,6 +96,7 @@ jobs:
           python -c "import platform, sys; print('platform:', platform.platform()); print('executable:', sys.executable)"
           python -m pip --version
           git --version
+          git config --show-origin --get-all core.autocrlf || echo "core.autocrlf: not set"
 
       - name: Install the build backend (setuptools 84.2.1, hash-checked, binary only)
         run: |
@@ -75,10 +104,198 @@ jobs:
           python -m pip install --only-binary=:all: --require-hashes --no-deps --disable-pip-version-check -r build-requirements.txt
           python -c "import setuptools as s; v = tuple(int(x) for x in s.__version__.split('.')[:2]); print('setuptools', s.__version__); assert v >= (84, 1), 'setuptools below 84.1.0 is refused'"
 
-      - name: Run the CI driver (regression tests, packaging, offline install, CLI demonstrations)
-        run: python beta/proposed-ci/ci_check.py --artifacts "$RUNNER_TEMP/siftelo-artifacts"
-
-      - name: Record distribution checksums
+      - name: Export the v0.2.0 baseline source for the differential
         run: |
+          git fetch --no-tags --depth 1 origin "refs/tags/v0.2.0:refs/tags/v0.2.0"
+          test "$(git rev-parse 'v0.2.0^{commit}')" = "56128a251dc650148c8e273e6902cd91eade4e08"
+          mkdir -p "$RUNNER_TEMP/baseline"
+          git -c core.autocrlf=false archive v0.2.0 src | (cd "$RUNNER_TEMP/baseline" && tar -x)
+
+      - name: Run the CI driver (tests, packaging, offline install, CLI demonstrations, differential)
+        run: python beta/proposed-ci/ci_check.py --artifacts "$RUNNER_TEMP/siftelo-artifacts" --baseline-src "$RUNNER_TEMP/baseline/src"
+
+      - name: Record checksums, test counts and the per-test skip inventory
+        if: ${{ !cancelled() }}
+        run: |
+          cd "$RUNNER_TEMP/siftelo-artifacts"
           echo "SHA-256 checksums written by the driver:"
-          cat "$RUNNER_TEMP/siftelo-artifacts/SHA256SUMS.txt"
+          cat SHA256SUMS.txt
+          for f in skip-inventory-*.txt; do echo "== $f"; cat "$f"; done
+          python -c "import json; r = json.load(open('BUILD-REPORT.json')); print('tests:', [(t['label'], t['ran'], t['counts'], t['seconds']) for t in r['tests']]); print('reproducibility:', r['reproducibility']); print('differential:', r.get('differential'))"
+
+  validate-macos:
+    if: ${{ inputs.include_macos }}
+    name: validate (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        os: [macos-15, macos-15-intel]
+        python-version: ["3.11", "3.13"]
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Record runtime versions
+        run: |
+          echo "runner image: ${ImageOS:-unknown} ${ImageVersion:-unknown}"
+          echo "os: ${{ matrix.os }}"
+          sw_vers || true
+          uname -m
+          python --version
+          python -c "import platform, sys; print('platform:', platform.platform()); print('executable:', sys.executable)"
+          python -m pip --version
+          git --version
+          # APFS may be case-insensitive and normalization-insensitive: record what this runner volume does.
+          probe="$(mktemp -d)"; touch "$probe/Probe"; if [ -e "$probe/probe" ]; then echo "file system: case-insensitive"; else echo "file system: case-sensitive"; fi
+
+      - name: Install the build backend (setuptools 84.2.1, hash-checked, binary only)
+        run: |
+          printf '%s\n' "setuptools==84.2.1 --hash=sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2 --hash=sha256:3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc" > build-requirements.txt
+          python -m pip install --only-binary=:all: --require-hashes --no-deps --disable-pip-version-check -r build-requirements.txt
+          python -c "import setuptools as s; v = tuple(int(x) for x in s.__version__.split('.')[:2]); print('setuptools', s.__version__); assert v >= (84, 1), 'setuptools below 84.1.0 is refused'"
+
+      - name: Export the v0.2.0 baseline source for the differential
+        run: |
+          git fetch --no-tags --depth 1 origin "refs/tags/v0.2.0:refs/tags/v0.2.0"
+          test "$(git rev-parse 'v0.2.0^{commit}')" = "56128a251dc650148c8e273e6902cd91eade4e08"
+          mkdir -p "$RUNNER_TEMP/baseline"
+          git -c core.autocrlf=false archive v0.2.0 src | (cd "$RUNNER_TEMP/baseline" && tar -x)
+
+      - name: Run the CI driver (tests, packaging, offline install, CLI demonstrations, differential)
+        run: python beta/proposed-ci/ci_check.py --artifacts "$RUNNER_TEMP/siftelo-artifacts" --baseline-src "$RUNNER_TEMP/baseline/src"
+
+      - name: Record checksums, test counts and the per-test skip inventory
+        if: ${{ !cancelled() }}
+        run: |
+          cd "$RUNNER_TEMP/siftelo-artifacts"
+          echo "SHA-256 checksums written by the driver:"
+          cat SHA256SUMS.txt
+          for f in skip-inventory-*.txt; do echo "== $f"; cat "$f"; done
+          python -c "import json; r = json.load(open('BUILD-REPORT.json')); print('tests:', [(t['label'], t['ran'], t['counts'], t['seconds']) for t in r['tests']]); print('reproducibility:', r['reproducibility']); print('differential:', r.get('differential'))"
+
+  validate-git-floor:
+    if: ${{ inputs.include_git_floor }}
+    name: validate (ubuntu-22.04, Git 2.32.0, Python 3.13)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   # v7.1.0
+        with:
+          python-version: "3.13"
+
+      # SEQUENCE (SIF-DEV-003A, R07). Git 2.32.0 is built without HTTP(S) transport (NO_CURL=1), so every network operation
+      # must finish before it exists, and it is only ever put on PATH inside the steps that need it:
+      #   1 checkout (runner Git)  2 setup-python  3 versions  4 setuptools
+      #   5 fetch + verify + export the v0.2.0 baseline over HTTPS with the RUNNER'S OWN Git (the last network use of Git)
+      #   6 build Git 2.32.0 from the checksum-verified tarball (curl, not Git, downloads it); nothing is put on PATH
+      #   7 activate Git 2.32.0 for this step only, assert version and executable, repeat the baseline export locally with it
+      #   8 activate again, assert again, run the driver (GIT_ALLOW_PROTOCOL=file: any network transport now fails at once)
+      # The runner's Git stays first on PATH for checkout's post-job cleanup and for setup-python.
+      # The tarball is the official release from kernel.org; its SHA-256 is the value in the kernel.org sha256sums.asc list
+      # for git-2.32.0.tar.xz (the list is PGP-signed; the signature is not verified here). Only the tarball is built: no
+      # package is installed and no script from it is run except the project's own Makefile. This job has not been run
+      # yet; a failure of the build step itself is a problem with this job, not with Siftelo.
+      - name: Record runtime versions (runner Git)
+        run: |
+          echo "runner image: ${ImageOS:-unknown} ${ImageVersion:-unknown}"
+          python --version
+          python -m pip --version
+          cat /etc/os-release | head -3
+          echo "runner git: $(git --version) at $(command -v git)"
+
+      - name: Install the build backend (setuptools 84.2.1, hash-checked, binary only)
+        run: |
+          printf '%s\n' "setuptools==84.2.1 --hash=sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2 --hash=sha256:3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc" > build-requirements.txt
+          python -m pip install --only-binary=:all: --require-hashes --no-deps --disable-pip-version-check -r build-requirements.txt
+          python -c "import setuptools as s; v = tuple(int(x) for x in s.__version__.split('.')[:2]); print('setuptools', s.__version__); assert v >= (84, 1), 'setuptools below 84.1.0 is refused'"
+
+      # The only Git network operation in this job, done with the runner's existing (modern, HTTPS-capable) Git.
+      - name: Fetch, verify and export the v0.2.0 baseline source with the runner's Git
+        run: |
+          echo "git: $(git --version) at $(command -v git)"
+          test "$(git --version)" != "git version 2.32.0"
+          git fetch --no-tags --depth 1 origin "refs/tags/v0.2.0:refs/tags/v0.2.0"
+          test "$(git rev-parse 'v0.2.0^{commit}')" = "56128a251dc650148c8e273e6902cd91eade4e08"
+          mkdir -p "$RUNNER_TEMP/baseline"
+          git -c core.autocrlf=false archive v0.2.0 src | (cd "$RUNNER_TEMP/baseline" && tar -x)
+          test -f "$RUNNER_TEMP/baseline/src/siftelo/__init__.py"
+
+      - name: Build Git 2.32.0 from the checksum-verified release tarball (installed, not yet on PATH)
+        run: |
+          test -f /usr/include/zlib.h || { echo "zlib development headers are missing on this image: a defect of this job, not a finding about Siftelo"; exit 1; }
+          curl --proto '=https' --tlsv1.2 -fsSL --max-time 300 -o "$RUNNER_TEMP/git-2.32.0.tar.xz" "https://mirrors.edge.kernel.org/pub/software/scm/git/git-2.32.0.tar.xz"
+          echo "68a841da3c4389847ecd3301c25eb7e4a51d07edf5f0168615ad6179e3a83623  $RUNNER_TEMP/git-2.32.0.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/git-2.32.0.tar.xz" -C "$RUNNER_TEMP"
+          make -C "$RUNNER_TEMP/git-2.32.0" -j"$(nproc)" prefix="$RUNNER_TEMP/git-2.32.0-install" NO_GETTEXT=1 NO_TCLTK=1 NO_PERL=1 NO_PYTHON=1 NO_EXPAT=1 NO_CURL=1 NO_OPENSSL=1 install
+          bin="$RUNNER_TEMP/git-2.32.0-install/bin"
+          test "$("$bin/git" --version)" = "git version 2.32.0"
+          # NO_CURL=1 means this Git has no HTTP(S) remote helper: it can only do local operations.
+          ls "$RUNNER_TEMP/git-2.32.0-install/libexec/git-core" | grep -E '^git-remote' || true
+          test ! -e "$RUNNER_TEMP/git-2.32.0-install/libexec/git-core/git-remote-https"
+          echo "GIT232_BIN=$bin" >> "$GITHUB_ENV"
+          # One script that every later Git 2.32.0 step sources: it puts Git 2.32.0 first on PATH for that step only and
+          # refuses to continue unless the executable and the version are exactly the expected ones, as seen by the shell
+          # and by Python (the driver starts Git from Python).
+          cat > "$RUNNER_TEMP/activate-git-2.32.0.sh" <<'ACTIVATE'
+          export PATH="$GIT232_BIN:$PATH"
+          actual="$(command -v git)"
+          echo "git executable: $actual"
+          echo "git version:    $(git --version)"
+          test "$actual" = "$GIT232_BIN/git"
+          test "$(git --version)" = "git version 2.32.0"
+          python -c "import os, shutil, subprocess; p = shutil.which('git'); v = subprocess.run(['git', '--version'], capture_output=True, text=True, check=True).stdout.strip(); print('python sees:', p, '|', v); assert p == os.environ['GIT232_BIN'] + '/git' and v == 'git version 2.32.0', (p, v)"
+          ACTIVATE
+
+      # Local operations only: read the already fetched tag and export it again, then compare with the runner-Git export.
+      - name: Activate Git 2.32.0, assert it, and repeat the baseline export locally
+        run: |
+          source "$RUNNER_TEMP/activate-git-2.32.0.sh"
+          test "$(git rev-parse 'v0.2.0^{commit}')" = "56128a251dc650148c8e273e6902cd91eade4e08"
+          mkdir -p "$RUNNER_TEMP/baseline-git-2.32.0"
+          git -c core.autocrlf=false archive v0.2.0 src | (cd "$RUNNER_TEMP/baseline-git-2.32.0" && tar -x)
+          diff -r "$RUNNER_TEMP/baseline" "$RUNNER_TEMP/baseline-git-2.32.0"
+          echo "Git 2.32.0 export equals the runner-Git export"
+
+      - name: Run the CI driver with Git 2.32.0
+        run: |
+          source "$RUNNER_TEMP/activate-git-2.32.0.sh"
+          export GIT_ALLOW_PROTOCOL=file
+          python beta/proposed-ci/ci_check.py --artifacts "$RUNNER_TEMP/siftelo-artifacts" --baseline-src "$RUNNER_TEMP/baseline/src"
+
+      - name: Record checksums, test counts and the per-test skip inventory
+        if: ${{ !cancelled() }}
+        run: |
+          cd "$RUNNER_TEMP/siftelo-artifacts"
+          cat SHA256SUMS.txt
+          for f in skip-inventory-*.txt; do echo "== $f"; cat "$f"; done
+          python -c "import json; r = json.load(open('BUILD-REPORT.json')); print('git:', r['git']); print('tests:', [(t['label'], t['ran'], t['counts'], t['seconds']) for t in r['tests']]); print('differential:', r.get('differential'))"

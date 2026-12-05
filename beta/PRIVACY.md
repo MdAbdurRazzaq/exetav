@@ -1,5 +1,7 @@
 # Siftelo 0.2.0: privacy statement
 
+> **Release-candidate note (SIF-DEV-003).** This source tree is the local, unpublished release candidate `0.3.0rc1`. The currently supported public release is **0.2.0** (GitHub prerelease `v0.2.0`). The candidate changes nothing in data handling: it makes no network request, writes no file, stores nothing and adds no telemetry. Its reports can additionally show a staged-rename candidate path as advisory text, and show changed file names exactly as Git reports them (both are paths from the same repository the report already describes).
+
 This statement describes what the Siftelo software does with data. It describes the code in this release, as tested on Windows 11 with Python 3.13.3 and Git 2.52.0. It is not a legal privacy notice for any
 service, and no service operated by the project exists.
 

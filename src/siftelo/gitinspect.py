@@ -32,8 +32,9 @@ Order of operations for one inspection:
    config is not audited, so it is not trusted). If the audit itself cannot be completed,
    for example because a metadata directory cannot be listed, the configuration is
    unaudited and `status` is not run (TRC-023C).
-6. `status`, with `core.fsmonitor=false`, `--no-optional-locks` and
-   `--ignore-submodules=all`. Only reached if steps 1-5 pass.
+6. `status --porcelain=v1 -z`, with `core.fsmonitor=false`, `--no-optional-locks` and
+   `--ignore-submodules=all`. Only reached if steps 1-5 pass. Its NUL-delimited output is parsed
+   exactly by `_parse_status_z` and fails closed when it is truncated or malformed (SIF-B17).
 
 Every Git call uses `shell=False`, a fixed argument vector, a timeout, a capped
 output size, and a sanitised environment (see `safe_environment`).
@@ -63,9 +64,13 @@ _ALLOWED: dict[str, tuple[str, ...]] = {
     "head": ("rev-parse", "--verify", "HEAD"),
     "branch": ("symbolic-ref", "--quiet", "--short", "HEAD"),
     "local_config": ("config", "--local", "--null", "--list"),
-    "status": ("--no-optional-locks", "status", "--porcelain=v1", "--untracked-files=all",
+    # `-z` (SIF-B17): NUL-delimited, never quoted. See `_parse_status_z`.
+    "status": ("--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all",
                "--ignore-submodules=all"),
 }
+
+# Commands whose output carries file names, decoded without loss (see `_run_git`).
+_EXACT_BYTES_KEYS = frozenset({"status"})
 
 # Local-config keys that would let status run programs, redirect the worktree,
 # or read files outside the root.
@@ -87,6 +92,9 @@ class GitError(RuntimeError):
 class ChangedFile:
     status: str  # two-character porcelain code, e.g. " M", "??"
     path: str
+    # SIF-B17: the source path of a rename or copy record, kept for internal use only. It is never
+    # serialised into the report (no new JSON key). None for every other record.
+    origin: str | None = None
 
 
 @dataclass
@@ -136,7 +144,10 @@ def _run_git(cwd: Path, key: str) -> str:
                              timeout=GIT_TIMEOUT_SECONDS, max_bytes=MAX_OUTPUT_BYTES)
     except GitError as exc:
         raise GitError(f"git {key}: {exc}") from exc
-    return stdout.decode("utf-8", errors="replace")
+    # Output whose exact bytes matter (file names) is decoded losslessly: an undecodable byte becomes a lone
+    # surrogate (`surrogateescape`) instead of U+FFFD, so no valid-looking name is ever invented.
+    errors = "surrogateescape" if key in _EXACT_BYTES_KEYS else "replace"
+    return stdout.decode("utf-8", errors=errors)
 
 
 _READ_CHUNK_BYTES = 64 * 1024
@@ -325,20 +336,79 @@ def blocking_local_config(root: Path, git_dir: Path, common_dir: Path) -> list[s
     return sorted(reasons)
 
 
-def _parse_porcelain(text: str) -> list[ChangedFile]:
+def _documented_status_pairs() -> frozenset[str]:
+    """The two-character `XY` pairs that `git status --porcelain=v1` documents (git-status(1), SIF-DEV-002A R04).
+
+        X          Y     Meaning
+                  [AMD]  not updated
+        M        [ MTD]  updated in index          T, A, R, C likewise
+        D                deleted from index
+        [ MTARC]    M T D  changed or deleted in the work tree; R and C: renamed or copied in the work tree
+        DD AU UD UA DU AA UU   unmerged
+        ??  untracked          !!  ignored (only with --ignored, which Siftelo does not pass)
+
+    Letters that are individually legitimate are not enough: `?M` is not a Git status, and a pair that Git
+    cannot emit means the output is not what this parser understands, so it is rejected (fail closed).
+    """
+    pairs = {x + y for x in "MTARC" for y in " MTD"}          # change in the index, optionally also in the work tree
+    pairs.add("D ")                                            # deleted from the index
+    pairs |= {" M", " T", " D", " A"}                          # work tree only (` A` is intent-to-add)
+    pairs |= {x + y for x in " MTARC" for y in "RC"}           # renamed or copied in the work tree
+    pairs |= {"DD", "AU", "UD", "UA", "DU", "AA", "UU"}        # unmerged
+    pairs |= {"??", "!!"}                                      # untracked, ignored
+    return frozenset(pairs)
+
+
+_STATUS_PAIRS = _documented_status_pairs()
+
+
+def _parse_status_z(data: bytes | str) -> list[ChangedFile]:
+    """Parse `git status --porcelain=v1 -z` output exactly (SIF-B17).
+
+    Record format: `XY <path> NUL`. When X or Y is `R` (rename) or `C` (copy) the record is
+    `XY <destination> NUL <origin> NUL`: the DESTINATION comes first. This is the opposite order of
+    `git diff --name-status -z`, and the origin is a separate NUL-terminated field, not text after ` -> `.
+    Names are never quoted, never unescaped and never altered: a literal ` -> `, a backslash, a tab, a
+    newline, a quote or any non-ASCII character is part of the name. Backslashes are NOT turned into `/`
+    (Git itself writes `/`, and a backslash on POSIX is an ordinary name character).
+
+    `data` is the raw bytes, or text decoded with `surrogateescape` (what `_run_git` returns for `status`).
+    A byte that is not valid UTF-8 stays a lone surrogate, so the original bytes can always be recovered and
+    no valid-looking replacement name is invented.
+
+    Fails closed: output that is not a whole number of well-formed records (no final NUL, a record that is
+    too short or carries a status pair Git does not document, such as `?M`; a rename without its origin field) raises `GitError`. A
+    truncated or corrupt listing must never read as a clean tree or as a shorter list. Empty output is a
+    clean tree. The result is sorted by (path, status) for deterministic reports.
+    """
+    text = data.decode("utf-8", errors="surrogateescape") if isinstance(data, (bytes, bytearray)) else data
+    if not text:
+        return []
+    if not text.endswith("\0"):
+        raise GitError("status output is truncated (no final NUL terminator)")
+    fields = text[:-1].split("\0")
     files: list[ChangedFile] = []
-    for line in text.splitlines():
-        if len(line) < 4:
-            continue
-        code = line[:2]
-        path = line[3:]
-        if " -> " in path:  # rename: keep the destination path
-            path = path.split(" -> ", 1)[1]
-        if path.startswith('"') and path.endswith('"'):
-            path = path[1:-1]
-        files.append(ChangedFile(status=code, path=path.replace("\\", "/")))
+    index = 0
+    while index < len(fields):
+        record = fields[index]
+        index += 1
+        if len(record) < 4 or record[2] != " " or record[:2] not in _STATUS_PAIRS:
+            raise GitError("status output is malformed (unrecognised record)")
+        code, path = record[:2], record[3:]
+        origin: str | None = None
+        if "R" in code or "C" in code:
+            if index >= len(fields) or not fields[index]:
+                raise GitError("status output is malformed (rename or copy record without an origin path)")
+            origin = fields[index]
+            index += 1
+        files.append(ChangedFile(status=code, path=path, origin=origin))
     files.sort(key=lambda f: (f.path, f.status))
     return files
+
+
+def _is_lossless_escape(text: str) -> bool:
+    """True when `text` contains a byte that was not valid UTF-8 (kept as a lone surrogate by `surrogateescape`)."""
+    return any("\udc80" <= ch <= "\udcff" for ch in text)
 
 
 def inspect_repository(project_root: Path, *, allow_external_git_metadata: bool = False) -> RepoState:
@@ -439,12 +509,16 @@ def inspect_repository(project_root: Path, *, allow_external_git_metadata: bool 
 
     # 6. Working-tree status, only after every check above has passed.
     try:
-        files = _parse_porcelain(_run_git(root, "status"))
+        files = _parse_status_z(_run_git(root, "status"))
     except GitError as exc:
         state.notes.append(f"working-tree status unavailable: {exc}")
         return state
     state.status_inspected = True
     state.dirty = bool(files)
+    undecodable = sum(1 for f in files if _is_lossless_escape(f.path) or (f.origin and _is_lossless_escape(f.origin)))
+    if undecodable:
+        state.notes.append(f"{undecodable} changed path(s) are not valid UTF-8; the undecodable bytes are shown "
+                           "as escapes such as \\udcff, not replaced")
     if len(files) > MAX_CHANGED_FILES_REPORTED:
         state.changed_files_truncated = True
         files = files[:MAX_CHANGED_FILES_REPORTED]

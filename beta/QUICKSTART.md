@@ -1,5 +1,7 @@
 # Siftelo quick start (synthetic demonstration)
 
+> **Release-candidate note (SIF-DEV-003).** This source tree is the local, unpublished release candidate `0.3.0rc1`. The currently supported public release is **0.2.0** (GitHub prerelease `v0.2.0`). File names below are those of 0.2.0. For the candidate, substitute `0.3.0rc1` in the wheel and source-distribution names (see `beta/INSTALLATION.md` section 9).
+
 This walk-through uses two synthetic repositories that `examples/build_demo.py` creates. It touches no real
 project and needs no network access. It takes about a minute.
 

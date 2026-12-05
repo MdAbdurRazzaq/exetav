@@ -1,5 +1,7 @@
 # Siftelo 0.2.0: licensing, provenance and attribution
 
+> **Release-candidate note (SIF-DEV-003).** This source tree is the local, unpublished release candidate `0.3.0rc1`. The currently supported public release is **0.2.0** (GitHub prerelease `v0.2.0`). Licence, NOTICE and provenance statements are unchanged. The candidate wheel and source distribution carry `LICENSE` and `NOTICE`.
+
 Status: licence **Apache-2.0** (owner-approved). Copyright notice **`Copyright 2026 Marsh`** (owner-approved, TRC-014A).
 **Rights and provenance: good-faith confirmation by the owner** (section 5).
 

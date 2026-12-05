@@ -11,6 +11,8 @@ point Siftelo at a repository you do not control.
 
 **Actively supported version: 0.2.0**, published as the [`v0.2.0` GitHub prerelease](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0).
 
+The local source tree is the unpublished release candidate `0.3.0rc1`. It is not a supported release until it is published.
+
 The published 0.1.0 early beta ([`v0.1.0`](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.1.0)) remains
 published and is not withdrawn. It receives no backported fixes; report problems against 0.2.0. No earlier version has
 been published.

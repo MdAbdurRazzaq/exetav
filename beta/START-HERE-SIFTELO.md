@@ -1,5 +1,7 @@
 # Start here: Siftelo 0.2.0
 
+> **Release-candidate note (SIF-DEV-003).** This source tree is the local, unpublished release candidate `0.3.0rc1`. The currently supported public release is **0.2.0** (GitHub prerelease `v0.2.0`). This page walks through the public 0.2.0; the demonstration is the same for the candidate (its version command prints `siftelo 0.3.0rc1`). See `beta/INSTALLATION.md` section 9 to inspect the candidate.
+
 Status: Siftelo 0.2.0 is published as the GitHub prerelease `v0.2.0` (published 2026-12-01), with a wheel, a source
 distribution and a `SHA256SUMS.txt`. It is not on PyPI. The earlier release, 0.1.0, remains published. Read this page
 first; the other documents in `beta/` and `README.md` hold the detail and are linked below rather than repeated.

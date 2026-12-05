@@ -133,6 +133,24 @@ The Markdown report has no schema version. Its equivalent line is:
   gives the reason. A missing, invalid or inconsistent record is shown as
   `unknown (state missing or inconsistent)`. It is never shown as `no`.
 
+## 0.3.0 candidate: no schema change
+
+The 0.3.0 candidate keeps `schema_version` 3, every key and every exit-code meaning. Values can differ in three
+documented cases (see `beta/LIMITATIONS.md`):
+
+* `repository.changed_files[].path` is the exact name Git reports (SIF-B17). A backslash is no longer rewritten as
+  `/`, and a name that is not valid UTF-8 contains a lone surrogate escape such as `\udcff` (`json.dumps` writes it
+  as `\udcff`). No key is added; a rename's origin path is not serialised. A lone surrogate escape is valid JSON
+  syntax and is kept by Python and JavaScript parsers, but RFC 8259 calls the behaviour of software receiving it
+  unpredictable and a strict parser (for example one that requires well-formed Unicode, as I-JSON does) may reject the
+  report or replace the character. Siftelo never substitutes a valid-looking character and does not change the schema
+  for this rare case; a consumer that must accept every report should tolerate it.
+* A reference or manifest evidence path whose letter case differs from the file system's stored name is `stale`
+  instead of `verified_metadata`, and one whose spelling cannot be established is `unknown` (SIF-B18). A reference
+  to a directory is not inspected and stays `unknown` ("a directory; not inspected"), whatever its letter case.
+* The `suggestion` text of a stale reference may name a staged-rename candidate (SIF-B02). It is text only, and
+  `summary`, `readiness` and the exit code are unaffected.
+
 ## Support statement
 
 Version 2 is what the published 0.1.0 release emits; version 3 is emitted from 0.2.0. Consumers that match the `schema` string should keep

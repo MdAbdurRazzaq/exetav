@@ -1,0 +1,186 @@
+# DRAFT ONLY. NOT ACTIVE. Prepared in SIF-DEV-003 (revises the SIF-DEV-001 draft) for independent review.
+# It has the .txt suffix and lives outside any .github/ directory on purpose: it cannot run.
+# Do not copy it to .github/workflows/release.yml without the owner approvals listed in
+# section 8 of PYPI-PUBLICATION-PLAN.md in the SIF-DEV-003 evidence.
+#
+# Design goals (official sources are saved with the SIF-DEV-003 evidence, pypi/docs-2026-12-05/):
+#   * No long-lived credential anywhere: PyPI Trusted Publishing (OIDC), short-lived tokens, no secrets in this file.
+#   * Build and publish are separate jobs. The publish jobs never check out or execute repository code.
+#   * id-token: write only on the two publish jobs, never workflow-wide and never on the job that runs repository code.
+#   * Two protected GitHub environments: `testpypi` (rehearsal) and `pypi` (required reviewer = manual gate, and a
+#     tag-only deployment rule `v*`).
+#   * Pre-release tags (v0.3.0rc1) go to TestPyPI only. Final tags (v0.3.0) go to PyPI only. A pre-release tag can
+#     never reach the production index, because the PyPI job runs only when the tag is a final version.
+#   * Integrity: the build job records the SHA-256 of the wheel and the sdist as job outputs; each publish job
+#     recomputes them on the downloaded files and refuses to publish on any difference.
+#   * Provenance: PEP 740 attestations are produced and uploaded by the official action by default (not disabled).
+#   * All actions pinned to full commit SHAs, re-read from the GitHub API on 2026-12-05. The two actions already used
+#     in ci-manual-validation.yml were reviewed in TRC-016B; the three below are NEW and need the same review before
+#     activation.
+#       actions/checkout              v7.0.1  3d3c42e5aac5ba805825da76410c181273ba90b1   (reviewed, TRC-016B)
+#       actions/setup-python          v7.1.0  6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   (reviewed, TRC-016B)
+#       actions/upload-artifact       v7.0.2  cf430e030ddbb5b0abf93d22962f4752f3646cd9   (NEW, not reviewed; no advisory found)
+#       actions/download-artifact     v8.0.2  9000827ccba6bdab643e8b6fd33ac0654aef8333   (NEW, not reviewed; GHSA-cxww-7g56-2vh6
+#                                                                                         affects 4.0.0 to 4.1.2 only, fixed in 4.1.3)
+#       pypa/gh-action-pypi-publish   v1.14.3 7245906fb61fa33a13554f9d5fb856fe61758086   (NEW, not reviewed; v1.14.3 is the fix
+#                                                  for GHSA-5xjx-3w67-w9x9 (critical, CA trust store); 1.14.3 is the annotated
+#                                                  tag aef6c9b6..., this SHA is the commit it points to)
+#
+# PyPI side (owner, in the PyPI web UI; nothing here creates or reserves anything):
+#   pending publisher -> PyPI project name: siftelo | owner: MdAbdurRazzaq | repository: siftelo
+#                        workflow: release.yml    | environment: pypi
+#   TestPyPI is a separate account and a separate pending publisher with environment: testpypi.
+# A "pending" publisher does not reserve the name; it is invalidated if someone else registers the name first.
+#
+# Reproducibility scope: the wheel built here on Linux is NOT byte-identical to a wheel built on Windows from the same
+# commit (setuptools writes METADATA with the platform's newline). The file that is uploaded is the file this job
+# built. GitHub release assets, if any, must be the artifacts of this same run; never upload a locally built wheel as
+# "the same" file.
+
+name: release
+
+on:
+  push:
+    tags:
+      - "v[0-9]*.[0-9]*.[0-9]*"      # v0.3.0rc1, v0.3.0 ... (PEP 440 spelling; the build job re-validates it)
+
+permissions: {}                       # deny everything by default; each job asks for what it needs
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build, verify and hash the distributions
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      kind: ${{ steps.version.outputs.kind }}
+      wheel_sha256: ${{ steps.hashes.outputs.wheel_sha256 }}
+      sdist_sha256: ${{ steps.hashes.outputs.sdist_sha256 }}
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0                # needed to check that the tagged commit is on main
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: The tag, pyproject.toml and the package version must agree, and be canonical PEP 440
+        id: version
+        run: |
+          python - <<'PY'
+          import os, pathlib, re, tomllib
+          tag = os.environ["GITHUB_REF_NAME"]
+          py = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+          init = re.search(r'__version__ = "([^"]+)"', pathlib.Path("src/siftelo/__init__.py").read_text(encoding="utf-8")).group(1)
+          canonical = re.compile(r"^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*))*((a|b|rc)(0|[1-9][0-9]*))?$")
+          assert canonical.match(py), f"version {py!r} is not canonical PEP 440 (a/b/rc pre-release or final)"
+          assert tag == f"v{py}" and py == init, f"mismatch: tag={tag} pyproject={py} __init__={init}"
+          final = re.fullmatch(r"(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*))*", py) is not None
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"kind={'final' if final else 'prerelease'}\n")
+          print("version consistent:", py, "->", "final" if final else "pre-release")
+          PY
+
+      - name: A final release must be a commit on main
+        if: ${{ steps.version.outputs.kind == 'final' }}
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
+      - name: Install the build backend (hash-pinned, binary only)
+        run: |
+          printf '%s\n' "setuptools==84.2.1 --hash=sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2 --hash=sha256:3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc" > build-requirements.txt
+          python -m pip install --only-binary=:all: --require-hashes --no-deps --disable-pip-version-check -r build-requirements.txt
+
+      - name: Run the existing CI driver (tests, two clean builds, content checks, offline install, demos, SHA256SUMS)
+        run: python beta/proposed-ci/ci_check.py --artifacts "$RUNNER_TEMP/dist"
+
+      - name: Keep only the two distributions for publishing, and record their SHA-256
+        id: hashes
+        run: |
+          mkdir -p upload
+          cp "$RUNNER_TEMP"/dist/*.whl "$RUNNER_TEMP"/dist/*.tar.gz upload/
+          test "$(ls upload | wc -l)" = "2"
+          echo "wheel_sha256=$(sha256sum upload/*.whl | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "sdist_sha256=$(sha256sum upload/*.tar.gz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          { echo "### Distributions built by this run"; echo '```'; (cd upload && sha256sum *); echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          python -m zipfile -l upload/*.whl >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the built distributions
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        with:
+          name: python-package-distributions
+          path: upload/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-testpypi:
+    name: rehearsal on TestPyPI (pre-release tags only)
+    needs: build
+    if: ${{ needs.build.outputs.kind == 'prerelease' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/siftelo
+    permissions:
+      id-token: write                 # mandatory for Trusted Publishing; job level only
+    steps:
+      - name: Download the distributions
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
+        with:
+          name: python-package-distributions
+          path: dist/
+      - name: Verify the downloaded files against the build job's hashes
+        env:
+          WHEEL_SHA256: ${{ needs.build.outputs.wheel_sha256 }}
+          SDIST_SHA256: ${{ needs.build.outputs.sdist_sha256 }}
+        run: |
+          test "$(ls dist | wc -l)" = "2"
+          echo "$WHEEL_SHA256  $(ls dist/*.whl)" | sha256sum -c -
+          echo "$SDIST_SHA256  $(ls dist/*.tar.gz)" | sha256sum -c -
+      - name: Publish to TestPyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086   # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          print-hash: true
+
+  publish-pypi:
+    name: publish to PyPI (final tags only; manual approval in the `pypi` environment)
+    needs: build
+    if: ${{ needs.build.outputs.kind == 'final' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi                      # configure: required reviewer = owner; deployment tags rule `v*`
+      url: https://pypi.org/p/siftelo
+    permissions:
+      id-token: write                 # mandatory for Trusted Publishing; job level only
+    steps:
+      - name: Download the distributions
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
+        with:
+          name: python-package-distributions
+          path: dist/
+      - name: Verify the downloaded files against the build job's hashes
+        env:
+          WHEEL_SHA256: ${{ needs.build.outputs.wheel_sha256 }}
+          SDIST_SHA256: ${{ needs.build.outputs.sdist_sha256 }}
+        run: |
+          test "$(ls dist | wc -l)" = "2"
+          echo "$WHEEL_SHA256  $(ls dist/*.whl)" | sha256sum -c -
+          echo "$SDIST_SHA256  $(ls dist/*.tar.gz)" | sha256sum -c -
+      - name: Publish to PyPI (attestations are on by default)
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086   # v1.14.3
+        with:
+          print-hash: true
+          # skip-existing stays false on purpose: a partly published release must fail loudly, not be papered over.
