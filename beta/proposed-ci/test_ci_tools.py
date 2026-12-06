@@ -363,6 +363,120 @@ class FetchScript(unittest.TestCase):
             self.assertNotIn(forbidden, text)
 
 
+# The strings below are the real macOS lines of hosted run 47639155514 (SIF-DEV-006), shortened only in the temporary
+# directory name. The driver-version test is the one documented sdist-only skip.
+DRIVER_ID = "test_sif_003_version_consistency.VersionConsistency.test_ci_driver_reads_the_same_version"
+DRIVER_REASON = "'beta/proposed-ci/ci_check.py is not part of the source distribution'"
+UTF8_ID = "test_sif_b17_status_z.PosixRealFiles.test_invalid_utf8_file_name_is_not_replaced_by_a_valid_looking_name"
+UTF8_OLD_A = ('"filesystem refuses non-UTF-8 names: [Errno 92] Illegal byte sequence: '
+              "b'/var/folders/9d/l02zfgrs7c16twd3wbpdmhkc0000gn/T/apn-test-mcut85ac/repo/docs/bad-\\\\xff-name.txt'\"")
+UTF8_OLD_B = UTF8_OLD_A.replace("mcut85ac", "lhyxbhjk")
+UTF8_STABLE = "'filesystem refuses non-UTF-8 names (EILSEQ, illegal byte sequence)'"
+
+
+def entry(ident: str, reason: str) -> str:
+    return f"{ident} | {reason}"
+
+
+class SkipComparison(unittest.TestCase):
+    """SIF-DEV-007 R15: the repository and the extracted-sdist skip lists are compared by exact test identity."""
+
+    def problems(self, repo: list[str], sdist: list[str]) -> list[str]:
+        return ci_check.compare_skip_inventories(repo, sdist)
+
+    def test_the_real_macos_pair_with_random_temp_paths_is_still_rejected_not_normalized(self) -> None:
+        # What run 47639155514 produced. The comparison must not hide a reason that differs; the test now emits a stable reason.
+        repo = [entry(UTF8_ID, UTF8_OLD_A)]
+        sdist = [entry(DRIVER_ID, DRIVER_REASON), entry(UTF8_ID, UTF8_OLD_B)]
+        self.assertTrue(self.problems(repo, sdist))
+
+    def test_the_stable_macos_reason_with_the_documented_driver_exception_is_accepted(self) -> None:
+        repo = [entry(UTF8_ID, UTF8_STABLE)]
+        sdist = [entry(DRIVER_ID, DRIVER_REASON), entry(UTF8_ID, UTF8_STABLE)]
+        self.assertEqual(self.problems(repo, sdist), [])
+
+    def test_identical_lists_and_empty_lists_are_accepted(self) -> None:
+        both = [entry(UTF8_ID, UTF8_STABLE)]
+        self.assertEqual(self.problems(both, list(both)), [])
+        self.assertEqual(self.problems([], []), [])
+
+    def test_the_order_of_the_lists_does_not_matter(self) -> None:
+        a, b = entry("m.C.a", "'x'"), entry("m.C.b", "'y'")
+        self.assertEqual(self.problems([a, b], [b, a]), [])
+
+    def test_the_driver_exception_is_optional_on_the_sdist_side(self) -> None:
+        self.assertEqual(self.problems([], []), [])
+
+    def test_a_changed_reason_for_the_same_test_is_rejected(self) -> None:
+        self.assertTrue(self.problems([entry("m.C.a", "'x'")], [entry("m.C.a", "'y'")]))
+
+    def test_an_additional_unexpected_skip_in_the_sdist_is_rejected(self) -> None:
+        sdist = [entry(DRIVER_ID, DRIVER_REASON), entry("m.C.extra", "'x'")]
+        self.assertTrue(self.problems([], sdist))
+
+    def test_a_skip_only_in_the_repository_run_is_rejected(self) -> None:
+        self.assertTrue(self.problems([entry("m.C.a", "'x'")], []))
+
+    def test_the_driver_test_skipped_only_in_the_repository_run_is_rejected(self) -> None:
+        self.assertTrue(self.problems([entry(DRIVER_ID, DRIVER_REASON)], []))
+
+    def test_the_driver_exception_needs_the_exact_identity_not_a_substring(self) -> None:
+        for ident in (DRIVER_ID + "_extra", "x." + DRIVER_ID, "m.C.test_ci_driver_reads_the_same_version"):
+            self.assertTrue(self.problems([], [entry(ident, DRIVER_REASON)]), ident)
+
+    def test_the_driver_exception_needs_the_exact_reason(self) -> None:
+        for reason in ("'another reason'", DRIVER_REASON[:-1] + " at all'", "''"):
+            self.assertTrue(self.problems([], [entry(DRIVER_ID, reason)]), reason)
+
+    def test_a_driver_test_text_inside_another_entry_is_not_an_exception(self) -> None:
+        sneaky = entry("m.C.other", "'mentions test_ci_driver_reads_the_same_version'")
+        self.assertTrue(self.problems([], [sneaky]))
+
+    def test_a_driver_skip_with_a_different_reason_on_both_sides_is_a_reason_difference(self) -> None:
+        self.assertTrue(self.problems([entry(DRIVER_ID, "'a'")], [entry(DRIVER_ID, DRIVER_REASON)]))
+
+    def test_duplicate_identities_and_malformed_entries_are_rejected(self) -> None:
+        self.assertTrue(self.problems([entry("m.C.a", "'x'"), entry("m.C.a", "'x'")], [entry("m.C.a", "'x'")]))
+        self.assertTrue(self.problems(["no separator here"], ["no separator here"]))
+        self.assertTrue(self.problems([" | 'x'"], [" | 'x'"]))
+
+    def test_every_problem_names_the_test(self) -> None:
+        text = "\n".join(self.problems([entry("m.C.a", "'x'")], [entry("m.C.b", "'y'")]))
+        self.assertIn("m.C.a", text)
+        self.assertIn("m.C.b", text)
+
+    def test_the_driver_calls_the_comparison_and_no_longer_matches_by_substring(self) -> None:
+        source = (HERE / "ci_check.py").read_text(encoding="utf-8")
+        self.assertIn("compare_skip_inventories(tests[0][\"skipped_tests\"], tests[1][\"skipped_tests\"])", source)
+        self.assertNotIn('"test_ci_driver_reads_the_same_version" in item', source)
+
+
+class StableSkipReason(unittest.TestCase):
+    """The invalid-UTF-8 file-name test skips for the expected macOS refusal only, with a reason free of paths."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        sys.path.insert(0, str(REPO / "tests"))
+        import test_sif_b17_status_z as module  # noqa: E402
+        cls.module = module
+
+    def test_the_expected_refusal_gives_one_stable_reason_without_a_path(self) -> None:
+        import errno
+        exc = OSError(errno.EILSEQ, "Illegal byte sequence", "/var/folders/xx/T/apn-test-abc/repo/docs/bad-\xff.txt")
+        other = OSError(errno.EILSEQ, "Illegal byte sequence", "/var/folders/yy/T/apn-test-def/repo/docs/bad-\xff.txt")
+        reason = self.module.non_utf8_name_refusal(exc)
+        self.assertEqual(reason, self.module.non_utf8_name_refusal(other))
+        self.assertIn("EILSEQ", reason)
+        self.assertNotIn("/", reason)
+        self.assertNotIn("apn-test", reason)
+
+    def test_other_filesystem_errors_are_not_converted_into_skips(self) -> None:
+        import errno
+        for code in (errno.ENOSPC, errno.EACCES, errno.ENOENT, errno.EINVAL, errno.EIO, errno.EROFS, errno.ENAMETOOLONG):
+            self.assertIsNone(self.module.non_utf8_name_refusal(OSError(code, "x")), code)
+        self.assertIsNone(self.module.non_utf8_name_refusal(OSError("no errno")))
+
+
 class WorkflowText(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -432,6 +546,32 @@ class WorkflowText(unittest.TestCase):
         self.assertEqual([line for line in code if re.match(r"^  [a-z_]+:", line) and "include_" not in line and "description" not in line][:1], ["  workflow_dispatch:"])
         self.assertFalse([line for line in code if re.match(r"^  (push|pull_request|schedule):", line)])
         self.assertFalse((REPO / ".github" / "workflows" / "ci-macos-diagnostic.yml").exists())
+
+    def test_macos_only_mode_is_opt_in_and_leaves_the_default_unchanged(self) -> None:
+        header = self.text[:self.text.index("\njobs:\n")]
+        self.assertEqual(re.findall(r"^      (macos_only):", header, flags=re.M), ["macos_only"])
+        block = header[header.index("      macos_only:"):]
+        block = block.split("\n\n")[0]
+        self.assertIn("type: boolean", block)
+        self.assertIn("default: false", block)
+        self.assertIn("if: ${{ !inputs.macos_only }}", self.jobs["validate"])
+        self.assertIn("if: ${{ inputs.include_macos || inputs.macos_only }}", self.jobs["validate-macos"])
+        self.assertIn("if: ${{ inputs.include_git_floor && !inputs.macos_only }}", self.jobs["validate-git-floor"])
+        # with every input false (a plain dispatch) exactly the six core jobs run, as before
+        self.assertNotIn("macos_only", self.jobs["validate"].replace("if: ${{ !inputs.macos_only }}", ""))
+
+    def test_macos_only_mode_adds_no_trigger_permission_runner_or_action_change(self) -> None:
+        code = "\n".join(line for line in self.text.splitlines() if not line.lstrip().startswith("#"))
+        self.assertEqual(re.findall(r"^  (workflow_dispatch|push|pull_request|schedule):", code, flags=re.M), ["workflow_dispatch"])
+        self.assertEqual(code.count("permissions:\n  contents: read"), 1)
+        self.assertEqual(re.findall(r"runs-on: (.+)", code), ["${{ matrix.os }}", "${{ matrix.os }}", "ubuntu-22.04"])
+        self.assertEqual(sorted(set(re.findall(r"uses: (\S+)", code))), [
+            "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0"])
+        self.assertNotIn("-large", code)
+        self.assertNotIn("-xlarge", code)
+        self.assertEqual(code.count("setuptools==84.2.1"), 3)
+        self.assertEqual(sorted(WORKFLOW.parent.iterdir()), [WORKFLOW])
 
     def test_the_diagnostic_is_not_part_of_the_package(self) -> None:
         manifest = (REPO / "MANIFEST.in").read_text(encoding="utf-8")

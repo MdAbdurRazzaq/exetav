@@ -9,6 +9,11 @@
 #                                       HTTP(S) transport (NO_CURL=1) and is activated only after the baseline tag
 #                                       was fetched and verified with the runner's own Git (SIF-DEV-003A, R07).
 #   Both options default to off, so a plain dispatch runs exactly the six jobs of the 0.2.0 run (46499949582).
+#   Opt-in:        macos_only        -> ONLY the four macOS jobs (SIF-DEV-007). The six core jobs and the Git floor job are
+#                                       skipped, and the macOS jobs run whether or not include_macos is set. It exists to
+#                                       revalidate macOS alone after a change that cannot affect Linux or Windows; it
+#                                       defaults to off, so the default behaviour is unchanged. The macOS jobs themselves
+#                                       are the same steps as before.
 # SIF-DEV-005 (after hosted run 47554566645 of the candidate at 94dd5dd: 3 jobs passed, 8 failed): the evidence step now
 # reports partial evidence after a driver failure and fails only when a successful driver left required evidence missing
 # (R12); the Git 2.32.0 tarball is downloaded by a bounded, retrying, HTTP/1.1, checksum-gated script with three official
@@ -56,6 +61,10 @@ on:
         description: "Also run the Git 2.32.0 job (built from the checksum-verified release tarball)"
         type: boolean
         default: false
+      macos_only:
+        description: "Run ONLY the four macOS jobs (skips the six core jobs and the Git floor job; overrides include_git_floor)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -66,6 +75,7 @@ concurrency:
 
 jobs:
   validate:
+    if: ${{ !inputs.macos_only }}
     name: validate (${{ matrix.os }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -130,7 +140,7 @@ jobs:
         run: python beta/proposed-ci/record_evidence.py --artifacts "$RUNNER_TEMP/siftelo-artifacts" --driver-outcome "$DRIVER_OUTCOME"
 
   validate-macos:
-    if: ${{ inputs.include_macos }}
+    if: ${{ inputs.include_macos || inputs.macos_only }}
     name: validate (${{ matrix.os }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -227,7 +237,7 @@ jobs:
         run: python beta/proposed-ci/record_evidence.py --artifacts "$RUNNER_TEMP/siftelo-artifacts" --driver-outcome "$DRIVER_OUTCOME"
 
   validate-git-floor:
-    if: ${{ inputs.include_git_floor }}
+    if: ${{ inputs.include_git_floor && !inputs.macos_only }}
     name: validate (ubuntu-22.04, Git 2.32.0, Python 3.13)
     runs-on: ubuntu-22.04
     timeout-minutes: 60

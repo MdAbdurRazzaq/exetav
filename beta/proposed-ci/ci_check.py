@@ -186,6 +186,48 @@ def summarise_unittest(output: str) -> dict:
     return {"ran": ran, "seconds": seconds, "verdict": verdict, "counts": detail, "skips": sorted(skips)}
 
 
+# SIF-DEV-007 (R15). The only skip that the extracted sdist may add: it does not carry beta/proposed-ci. Both the test
+# identity and the reason are compared exactly (the reason as `unittest -v` prints it, with its quotes).
+SDIST_ONLY_SKIP = ("test_sif_003_version_consistency.VersionConsistency.test_ci_driver_reads_the_same_version",
+                   "'beta/proposed-ci/ci_check.py is not part of the source distribution'")
+
+
+def _skips_by_identity(entries: list[str], side: str, problems: list[str]) -> dict[str, str]:
+    found: dict[str, str] = {}
+    for entry in entries:
+        ident, separator, reason = entry.partition(" | ")
+        if not separator or not ident.strip() or ident != ident.strip():
+            problems.append(f"{side}: malformed skip entry {entry!r}")
+        elif ident in found:
+            problems.append(f"{side}: test {ident} is listed as skipped more than once")
+        else:
+            found[ident] = reason
+    return found
+
+
+def compare_skip_inventories(repo_skips: list[str], sdist_skips: list[str]) -> list[str]:
+    """Compare the skip lists of the repository run and the extracted-sdist run ("<test id> | <reason>" entries).
+
+    Returns the problems found; an empty list means the two runs skipped the same tests for the same reasons, plus at
+    most the one documented sdist-only skip (SDIST_ONLY_SKIP). Tests are matched by exact identity and reasons by exact
+    text: nothing is normalized, so a reason that differs (for example one that embeds a changing path) is reported.
+    """
+    problems: list[str] = []
+    repo = _skips_by_identity(repo_skips, "repository", problems)
+    sdist = _skips_by_identity(sdist_skips, "sdist", problems)
+    expected_ident, expected_reason = SDIST_ONLY_SKIP
+    for ident in sorted(repo.keys() - sdist.keys()):
+        problems.append(f"skipped only in the repository run: {ident} | {repo[ident]}")
+    for ident in sorted(sdist.keys() - repo.keys()):
+        if ident == expected_ident and sdist[ident] == expected_reason:
+            continue
+        problems.append(f"skipped only in the sdist run: {ident} | {sdist[ident]}")
+    for ident in sorted(repo.keys() & sdist.keys()):
+        if repo[ident] != sdist[ident]:
+            problems.append(f"different skip reason for {ident}: repository {repo[ident]!r} / sdist {sdist[ident]!r}")
+    return problems
+
+
 def run_tests(label: str, cwd: Path, artifacts: Path) -> dict:
     """Run the unit tests verbosely, keep the log and the skip inventory, and fail on any failure or error."""
     stem = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")
@@ -646,12 +688,10 @@ def run_all(args: argparse.Namespace, artifacts: Path) -> int:
         if not args.skip_tests:
             tests.append(run_tests("unit tests, extracted sdist", sdist_root, artifacts))
             # The sdist does not carry beta/proposed-ci, so exactly the driver-version test may additionally skip there.
-            only_repo = set(tests[0]["skipped_tests"]) - set(tests[1]["skipped_tests"])
-            only_sdist = set(tests[1]["skipped_tests"]) - set(tests[0]["skipped_tests"])
-            if tests[0]["ran"] != tests[1]["ran"] or only_repo or not all(
-                    "test_ci_driver_reads_the_same_version" in item for item in only_sdist):
+            problems = compare_skip_inventories(tests[0]["skipped_tests"], tests[1]["skipped_tests"])
+            if tests[0]["ran"] != tests[1]["ran"] or problems:
                 raise CheckFailed("the repository and the extracted sdist ran different tests or skipped different ones: "
-                                  f"{sorted(only_repo)} / {sorted(only_sdist)}")
+                                  f"ran {tests[0]['ran']} / {tests[1]['ran']}; " + "; ".join(problems))
         rebuilt = work / "rebuilt"
         build_in(sdist_root, rebuilt, epoch, WHEEL_ONLY_SNIPPET)
         if sha256_of(rebuilt / WHEEL_NAME) != sha256_of(wheel_a):

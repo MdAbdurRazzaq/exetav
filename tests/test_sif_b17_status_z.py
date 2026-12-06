@@ -27,6 +27,7 @@ Test groups
 """
 from __future__ import annotations
 
+import errno
 import json
 import os
 import subprocess
@@ -103,6 +104,17 @@ def raw_status(payload: bytes):
         return real(argv, **kwargs)
 
     return mock.patch.object(gitinspect, "run_bounded", side_effect=fake)
+
+
+def non_utf8_name_refusal(exc: OSError) -> "str | None":
+    """The skip reason when `exc` is the expected refusal of a non-UTF-8 file name, else None (the error must propagate).
+
+    macOS (APFS) answers EILSEQ ("Illegal byte sequence", errno 92). The reason is fixed text: the exception message
+    names the per-run temporary directory, which made the repository and sdist skip lists differ (SIF-DEV-007).
+    """
+    if exc.errno == errno.EILSEQ:
+        return "filesystem refuses non-UTF-8 names (EILSEQ, illegal byte sequence)"
+    return None
 
 
 class _Base(unittest.TestCase):
@@ -290,8 +302,11 @@ class PosixRealFiles(_Base):
         try:
             with open(raw, "wb") as fh:
                 fh.write(b"x\n")
-        except OSError as exc:  # a filesystem that insists on valid UTF-8 (for example macOS)
-            self.skipTest(f"filesystem refuses non-UTF-8 names: {exc}")
+        except OSError as exc:  # a filesystem that insists on valid UTF-8 (for example macOS); anything else is an error
+            reason = non_utf8_name_refusal(exc)
+            if reason is None:
+                raise
+            self.skipTest(reason)
         state = self.inspect()
         self.assertEqual(len(state.changed_files), 1)
         self.assertNotIn("�", state.changed_files[0].path)
