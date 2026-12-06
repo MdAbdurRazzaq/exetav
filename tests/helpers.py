@@ -17,7 +17,11 @@ if str(_SRC) not in sys.path:
 # runs with no system or global config and no inherited GIT_* variables, and with line-ending conversion
 # off unless a test asks for it explicitly with its own `-c core.autocrlf=...` (later `-c` options win).
 GIT_ID = ["-c", "user.name=Synthetic Test", "-c", "user.email=test@example.invalid",
-          "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false"]
+          "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false",
+          # SIF-DEV-005 R10: `git commit` starts `git maintenance run --auto --detach` as a background process.
+          # That process may run `git worktree prune`, which deletes a `.git/worktrees/<id>` entry that has no
+          # `gitdir` file (a synthetic fixture). A fixture must not race with a background Git process.
+          "-c", "maintenance.auto=false", "-c", "gc.auto=0", "-c", "gc.autoDetach=false"]
 
 
 def hermetic_git_env(base: dict[str, str] | None = None) -> dict[str, str]:
@@ -53,6 +57,19 @@ def make_repo(root: Path, files: dict[str, str] | None = None, branch: str = "ma
     git(repo, "add", ".")
     git(repo, "commit", "-q", "-m", "synthetic base")
     return repo
+
+
+def add_linked_worktree_metadata(repo: Path, checkout: Path, name: str = "w1") -> Path:
+    """Create genuine linked-worktree metadata (`.git/worktrees/<name>/` with `gitdir`, `commondir`, `HEAD`).
+
+    The entry is complete and its `gitdir` points at an existing checkout, so `git worktree prune` and Git's own
+    maintenance treat it as live and leave it alone (SIF-DEV-005 R10). Returns the metadata directory.
+    """
+    git(repo, "worktree", "add", "-q", "--detach", str(checkout), "HEAD")
+    entry = repo / ".git" / "worktrees" / name
+    if not (entry / "gitdir").is_file():
+        raise AssertionError(f"fixture: expected linked worktree metadata at {entry}")
+    return entry
 
 
 def head_of(repo: Path) -> str:

@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from helpers import exclude_from_status, git, head_of, make_repo, temp_dir, write
+from helpers import add_linked_worktree_metadata, exclude_from_status, git, head_of, make_repo, temp_dir, write
 
 from siftelo import cli, gitinspect, preflight
 
@@ -132,10 +132,18 @@ class WorktreeConfigBoundary(_Base):
         bracketed = self.tmp / "dir[x]"  # '*' is not a legal Windows name; brackets are
         bracketed.mkdir()
         repo = make_repo(bracketed, {"a.md": "a\n"}, branch="main")
-        write(repo, ".git/worktrees/w1/config.worktree", "[core]\n\tbare = false\n")
+        # SIF-DEV-005 R10: genuine linked-worktree metadata, not a bare directory. A directory without a `gitdir`
+        # file is "stale" to Git and can be deleted by `git worktree prune` / background maintenance at any moment.
+        entry = add_linked_worktree_metadata(repo, bracketed / "w1")
+        marker = entry / "config.worktree"
+        marker.write_text("[core]\n\tbare = false\n", encoding="utf-8", newline="\n")
         write(repo, "handoff.md", f"Branch: main\nHEAD: {head_of(repo)}\n")
+        self.assertTrue(marker.is_file(), "fixture integrity: the per-worktree config file is missing before the audit")
         report = preflight.run_preflight(repo, "handoff.md")
+        # A lost fixture must be reported as a lost fixture, never as a failure of the security check.
+        self.assertTrue(marker.is_file(), "fixture integrity: the per-worktree config file disappeared during the run")
         self.assertFalse(report.repository.get("status_inspected"))
+        self.assertIn("config.worktree present", report.repository.get("status_skip_reason") or "")
 
     def test_ordinary_repository_status_still_inspected(self) -> None:
         self._commit_gitattributes(self.repo)

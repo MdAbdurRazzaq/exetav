@@ -29,13 +29,14 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import unicodedata
 import unittest
 from pathlib import Path
 from unittest import mock
 
 # `helpers` also puts ../src on sys.path, so it must be imported before `siftelo`.
-from helpers import exclude_from_status, git, head_of, make_repo, temp_dir, write
+from helpers import GIT_ID, exclude_from_status, git, head_of, hermetic_git_env, make_repo, temp_dir, write
 from siftelo import gitinspect, preflight
 from siftelo.report import to_json, to_markdown
 
@@ -45,6 +46,42 @@ NO_PROTECT = ("-c", "core.protectNTFS=false", "-c", "core.protectHFS=false")
 def stage_index_only(repo: Path, path: str, blob: str, *, mode: str = "100644") -> None:
     """Record `path` in the Git index without creating a file (works for names the filesystem cannot hold)."""
     git(repo, *NO_PROTECT, "update-index", "--add", "--cacheinfo", f"{mode},{blob},{path}")
+
+
+def stage_index_only_bytes(repo: Path, entries: list[tuple[str, str]], *, mode: str = "100644") -> None:
+    """Record `(path, blob)` pairs in the index through `update-index --index-info -z`, i.e. through stdin.
+
+    SIF-DEV-005 R09. On macOS Git precomposes UTF-8 command-line arguments (`core.precomposeunicode`), so a name
+    given to `update-index --cacheinfo` as an argument may be changed to its composed form before it is stored.
+    Bytes sent on stdin are not arguments and are stored as sent. This is the only way for a test to ask for two
+    index entries that differ only in Unicode normalisation.
+    """
+    payload = b"".join(f"{mode} {blob}\t{path}".encode("utf-8") + b"\x00" for path, blob in entries)
+    proc = subprocess.run(["git", *GIT_ID, *NO_PROTECT, "update-index", "--add", "-z", "--index-info"], cwd=str(repo),
+                          input=payload, capture_output=True, check=True, env=hermetic_git_env())
+    assert proc.returncode == 0
+
+
+def raw_git(repo: Path, *args: str) -> bytes:
+    """The exact bytes Git writes to stdout (no decoding, no stripping)."""
+    return subprocess.run(["git", *GIT_ID, *args], cwd=str(repo), capture_output=True, check=True,
+                          env=hermetic_git_env()).stdout
+
+
+def classify_name_entries(entries: list[bytes], expected: list[bytes]) -> str:
+    """Decide what the two-spelling test may do with the index entries Git actually holds (SIF-DEV-005A, R09).
+
+    "run"   exactly the two expected spellings are present: the strict assertions apply.
+    "skip"  exactly ONE entry, and it is one of the two expected spellings: this Git folded the two spellings into
+            one name (what a Git that precomposes Unicode does), so the premise "two names" cannot hold here.
+    "fail"  anything else (no entry, an entry that is neither spelling, more than two entries, two entries that are
+            not the expected pair). Those are never a reason to skip or to pass.
+    """
+    if sorted(entries) == sorted(expected):
+        return "run"
+    if len(entries) == 1 and entries[0] in expected:
+        return "skip"
+    return "fail"
 
 
 def staged_rename_to(repo: Path, old: str, new: str) -> None:
@@ -109,18 +146,57 @@ class RealGitNames(_Base):
         self.assertEqual(got, {"docs/résumé log.txt": "??", "docs/日本語 ファイル.txt": "??",
                                "docs/with  two  spaces.txt": "??"})
 
-    def test_composed_and_decomposed_unicode_are_different_names_and_not_normalised(self) -> None:
+    COMPOSED = "docs/caf\u00e9.txt"      # U+00E9
+    DECOMPOSED = "docs/cafe\u0301.txt"   # "e" + U+0301 COMBINING ACUTE ACCENT
+
+    def _stage_both_spellings(self) -> list[bytes]:
+        """Stage both spellings through stdin; return the index entries Git actually holds (raw bytes)."""
         blob = git(self.repo, "rev-parse", "HEAD:docs/keep.txt")
-        composed = "docs/café.txt"
-        decomposed = "docs/café.txt"
-        self.assertNotEqual(composed, decomposed)
-        stage_index_only(self.repo, composed, blob)
-        stage_index_only(self.repo, decomposed, blob)
+        self.assertNotEqual(self.COMPOSED, self.DECOMPOSED)
+        stage_index_only_bytes(self.repo, [(self.COMPOSED, blob), (self.DECOMPOSED, blob)])
+        entries = raw_git(self.repo, "ls-files", "-z", "--", "docs").split(b"\x00")
+        return sorted(e for e in entries if e.startswith(b"docs/caf"))
+
+    def test_siftelo_reports_exactly_the_names_git_reports(self) -> None:
+        # SIF-DEV-005 R09. Independent oracle: the NUL-separated records of the raw `git status -z` bytes. It holds on
+        # every platform, whether or not Git (or the file system) treats the two spellings as one name.
+        entries = self._stage_both_spellings()
+        raw = raw_git(self.repo, "--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all",
+                      "--ignore-submodules=all")
+        oracle = sorted(rec[3:].decode("utf-8") for rec in raw.split(b"\x00") if rec and rec[3:].startswith(b"docs/caf"))
+        # SIF-DEV-005A: the oracle must not be vacuous. Git must report at least one of the staged names, and exactly
+        # as many names as it holds index entries (staged but absent from the working tree: one `AD` record each).
+        self.assertTrue(oracle, f"vacuous oracle: git status -z reported no staged name; raw bytes {raw!r}")
+        self.assertEqual(len(oracle), len(entries), f"status -z names {oracle!r} do not match index entries {entries!r}")
+        ours = sorted(p for p in self.paths(self.inspect()) if p.startswith("docs/caf"))
+        self.assertEqual(ours, oracle)
+
+    def test_composed_and_decomposed_unicode_are_different_names_and_not_normalised(self) -> None:
+        entries = self._stage_both_spellings()
+        expected = [self.COMPOSED.encode("utf-8"), self.DECOMPOSED.encode("utf-8")]
+        verdict = classify_name_entries(entries, expected)
+        if verdict == "skip":
+            # Capability probe, not a platform name: this Git folded the two spellings into ONE index entry, so the
+            # premise ("two names in the index") does not hold here. Nothing is claimed for this platform; the test
+            # above still proves that the name Git reports is reported unchanged.
+            self.skipTest(f"this Git holds exactly one index entry for the two spellings: {entries!r}")
+        self.assertEqual(verdict, "run", f"unexpected index entries after staging two spellings: {entries!r}")
+        self.assertEqual(sorted(e.decode("utf-8") for e in entries), sorted([self.COMPOSED, self.DECOMPOSED]))
         got = self.paths(self.inspect())
-        self.assertIn(composed, got)
-        self.assertIn(decomposed, got)
+        self.assertIn(self.COMPOSED, got)
+        self.assertIn(self.DECOMPOSED, got)
         self.assertEqual(len(got), 2)
-        self.assertNotEqual(unicodedata.normalize("NFC", decomposed), decomposed)
+        self.assertNotEqual(unicodedata.normalize("NFC", self.DECOMPOSED), self.DECOMPOSED)
+
+    def test_names_staged_through_arguments_are_reported_as_git_stored_them(self) -> None:
+        # What a command-line argument becomes is Git's decision (core.precomposeunicode on macOS); whatever Git
+        # stored, Siftelo reports it unchanged. This test makes no claim about how many entries result.
+        blob = git(self.repo, "rev-parse", "HEAD:docs/keep.txt")
+        stage_index_only(self.repo, self.COMPOSED, blob)
+        stage_index_only(self.repo, self.DECOMPOSED, blob)
+        stored = sorted(e.decode("utf-8") for e in raw_git(self.repo, "ls-files", "-z", "--", "docs").split(b"\x00")
+                        if e.startswith(b"docs/caf"))
+        self.assertEqual(sorted(self.paths(self.inspect())), stored)
 
     def test_name_containing_an_arrow_is_not_split_as_a_rename(self) -> None:
         blob = git(self.repo, "rev-parse", "HEAD:docs/keep.txt")
@@ -260,6 +336,27 @@ class RawOutputParsing(_Base):
     def test_tab_newline_and_control_characters_in_raw_output(self) -> None:
         state = self.inspect_raw("?? a\tb\x00?? c\nd\x00?? e\x1bf\x00?? g\x7fh\x00".encode())
         self.assertEqual(sorted(c.path for c in state.changed_files), sorted(["a\tb", "c\nd", "e\x1bf", "g\x7fh"]))
+
+    def test_the_index_entry_classifier_never_skips_or_passes_on_unexpected_entries(self) -> None:
+        c, d = "docs/café.txt".encode(), "docs/café.txt".encode()
+        other = b"docs/other.txt"
+        self.assertEqual(classify_name_entries([c, d], [c, d]), "run")
+        self.assertEqual(classify_name_entries([d, c], [c, d]), "run")
+        self.assertEqual(classify_name_entries([c], [c, d]), "skip")
+        self.assertEqual(classify_name_entries([d], [c, d]), "skip")
+        for bad in ([], [other], [c, other], [c, c], [c, d, other], [c, d, c]):
+            with self.subTest(entries=bad):
+                self.assertEqual(classify_name_entries(bad, [c, d]), "fail")
+
+    def test_composed_and_decomposed_names_in_raw_output_stay_two_exact_names(self) -> None:
+        # SIF-DEV-005 R09, deterministic on every platform: the parser itself never normalises.
+        composed, decomposed = "docs/caf\u00e9.txt", "docs/cafe\u0301.txt"
+        payload = f"AD {composed}\x00AD {decomposed}\x00".encode("utf-8")
+        self.assertNotEqual(payload.split(b"\x00")[0][3:], payload.split(b"\x00")[1][3:])
+        state = self.inspect_raw(payload)
+        self.assertEqual([c.path for c in state.changed_files], sorted([composed, decomposed]))
+        self.assertEqual({c.path for c in state.changed_files}, {composed, decomposed})
+        self.assertEqual(len({c.path.encode("utf-8") for c in state.changed_files}), 2)
 
     def test_non_ascii_in_raw_output_is_decoded_as_utf8(self) -> None:
         state = self.inspect_raw("?? résumé.txt\x00?? 日本.txt\x00".encode("utf-8"))

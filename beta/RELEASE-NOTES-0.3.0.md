@@ -1,7 +1,8 @@
 # Siftelo 0.3.0: release notes (DRAFT, unpublished)
 
 > **Draft for the owner's review.** Nothing described here is released. The source tree is the local candidate `0.3.0rc1`. The currently
-> supported public release is **0.2.0**. Platform results below are those actually obtained; hosted validation has not been run.
+> supported public release is **0.2.0**. Platform results below are those actually obtained. A hosted validation was run once (run
+> 47554566645, commit `94dd5dd`): 3 Windows jobs passed and 8 failed; the corrections of SIF-DEV-005 have not run on a hosted runner.
 
 ## Summary
 
@@ -44,16 +45,17 @@
 - Rename suggestions cover **staged** renames only. A rename already committed, or an unstaged move, produces no suggestion.
 - Case folding uses `str.casefold` and the operating system must confirm the two names are one object; unusual file systems (Unicode
   normalisation, Windows 8.3 short names) yield `unknown`, not `stale`. Normalisation behaviour was simulated, not run on macOS.
-- Everything in `beta/LIMITATIONS.md` remains. The new items are L-28 to L-30.
+- Everything in `beta/LIMITATIONS.md` remains. The new or updated items are L-28 to L-33; L-31 (macOS, unresolved) matters most.
 
 ## Validation actually performed
 
 | platform | what ran | result |
 |---|---|---|
-| Windows 11, Python 3.13.3, Git 2.52.0 (agent-reported, this workspace) | 713 tests; the same 713 from the extracted sdist; wheel and sdist build; offline install; demonstrations; 34-case differential against v0.2.0 | 696 passed, 17 skipped, 0 failures; sdist 18 skipped; differential 23 identical, 11 expected, 0 unexpected |
+| Windows 11, Python 3.13.3, Git 2.52.0 (agent-reported, this workspace, SIF-DEV-005) | the complete CI driver (run before SIF-DEV-005A; 724 tests then, 725 now): 724 tests; the same 724 from the extracted sdist; 99 harness self-tests; 29 CI-tool self-tests; wheel and sdist build; offline install; demonstrations; 34-case differential against v0.2.0 | 707 passed, 17 skipped, 0 failures; sdist 18 skipped; differential 23 identical, 11 expected, 0 unexpected |
+| Linux Debian 12 container, Python 3.11.2, Git 2.39.5, case-sensitive (agent-reported, this workspace, SIF-DEV-005; not a hosted run) | 725 tests; 99 harness and 37 tool self-tests; 34-case differential, real and with simulated case-insensitive resolution | 691 passed, 34 skipped, 0 failures; differential 27/7/0 real, 23/11/0 simulated |
 | Linux, Python 3.13.5, Git 2.47.3 (independent review of the 705-test predecessor) | 705 tests; focused four-case differential | 677 passed, 28 skipped, 0 failures; 0 unexpected |
-| GitHub-hosted Windows and Ubuntu, Python 3.11 to 3.13 | **not run** | |
-| macOS, Git 2.32 | **not run** | |
+| GitHub-hosted run 47554566645 (commit `94dd5dd`, before SIF-DEV-005) | 11 jobs | **3 Windows jobs passed, 8 failed** (3 Ubuntu, 4 macOS, Git 2.32.0); corrections are local and not re-run |
+| macOS, Git 2.32.0 | **failed in the hosted run; not explained or re-run** | |
 
 ## Installing and upgrading
 

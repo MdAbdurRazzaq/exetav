@@ -1,7 +1,7 @@
 """Differential test, strengthened in SIF-DEV-002A (R03): Siftelo v0.2.0 (LF export of 3bb444d) vs a work tree.
 
 usage: python differential.py <baseline_src_dir> <new_src_dir> <scratch_dir (must not exist)> <out_dir>
-                              [--only case1,case2] [--prefix NAME]
+                              [--only case1,case2] [--prefix NAME] [--case-overlay]
 
 For every case a synthetic repository is built once, then BOTH versions are run on that same directory with
 `python -m siftelo`, in JSON and in Markdown (four processes per case). Nothing is mocked. The comparison rules
@@ -31,21 +31,24 @@ from differential_lib import Run, compare_case  # noqa: E402
 
 
 def parse_args(argv):
-    positional, only, prefix = [], None, "differential"
+    positional, only, prefix, overlay = [], None, "differential", False
     it = iter(argv)
     for arg in it:
         if arg == "--only":
             only = set(next(it).split(","))
         elif arg == "--prefix":
             prefix = next(it)
+        elif arg == "--case-overlay":
+            overlay = True
         else:
             positional.append(arg)
     if len(positional) != 4:
         sys.exit(__doc__)
-    return [Path(p).resolve() for p in positional], only, prefix
+    return [Path(p).resolve() for p in positional], only, prefix, overlay
 
 
-(base_src, new_src, scratch, out), ONLY, PREFIX = parse_args(sys.argv[1:])
+(base_src, new_src, scratch, out), ONLY, PREFIX, OVERLAY = parse_args(sys.argv[1:])
+HERE = Path(__file__).resolve().parent
 if scratch.exists():
     sys.exit(f"scratch {scratch} exists")
 scratch.mkdir(parents=True)
@@ -100,7 +103,11 @@ def _case_insensitive(directory):
         probe.unlink()
 
 
-INSENSITIVE = _case_insensitive(scratch)
+REAL_INSENSITIVE = _case_insensitive(scratch)
+# SIF-DEV-005 R08: `--case-overlay` runs both products under a simulation of case-insensitive resolution
+# (case_overlay.py), so the B18 category can be exercised on a case-sensitive file system. Real behaviour is unchanged
+# without the flag. The simulation is stated in the report; it is never reported as a real file system.
+INSENSITIVE = REAL_INSENSITIVE or OVERLAY
 
 CASES = []  # (name, categories, builder); builder(case-name) -> (repo, handoff text or None, manifest text or None)
 
@@ -380,9 +387,16 @@ def _(n):
 # ----------------------------------------------------------------------------------------------------- runner
 
 def run(src, repo, handoff, manifest, fmt):
-    cmd = [sys.executable, "-m", "siftelo", "--project-root", str(repo), "--handoff", handoff, "--format", fmt]
+    args = ["--project-root", str(repo), "--handoff", handoff, "--format", fmt]
     if manifest:
-        cmd += ["--manifest", manifest]
+        args += ["--manifest", manifest]
+    if OVERLAY and not REAL_INSENSITIVE:
+        # Same as `python -m siftelo`, after installing the overlay (runpy does what -m does).
+        launcher = ("import runpy, sys; sys.path.insert(0, %r); import case_overlay; case_overlay.install(); "
+                    "runpy.run_module('siftelo', run_name='__main__', alter_sys=True)" % str(HERE))
+        cmd = [sys.executable, "-c", launcher, *args]
+    else:
+        cmd = [sys.executable, "-m", "siftelo", *args]
     env = dict(os.environ, PYTHONPATH=str(src), PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8")
     p = subprocess.run(cmd, capture_output=True, text=True, env=env, encoding="utf-8", errors="surrogateescape")
     return Run(p.returncode, p.stdout, p.stderr)
@@ -425,7 +439,9 @@ def main():
     lines = ["# Siftelo differential test (strengthened harness, SIF-DEV-002A R03)", "",
              f"baseline source: `{base_src}`  \nnew source: `{new_src}`  \nPython {sys.version.split()[0]}, "
              f"{subprocess.run(['git', '--version'], capture_output=True, text=True).stdout.strip()}; "
-             f"scratch file system is {'case-insensitive' if INSENSITIVE else 'case-sensitive'}", "",
+             f"scratch file system is {'case-insensitive' if REAL_INSENSITIVE else 'case-sensitive'}"
+             + ("; case-insensitive resolution is SIMULATED by case_overlay.py (--case-overlay)"
+                if OVERLAY and not REAL_INSENSITIVE else ""), "",
              f"cases: {len(verdicts)}; identical: {n_ident}; expected differences: {n_exp}; "
              f"**UNEXPECTED: {n_bad}**; wall time {time.time() - started:.0f} s", "",
              "Every case runs 4 processes (v0.2.0 and new, JSON and Markdown). Identical means stdout, stderr and the "

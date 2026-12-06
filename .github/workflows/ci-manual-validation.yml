@@ -9,6 +9,11 @@
 #                                       HTTP(S) transport (NO_CURL=1) and is activated only after the baseline tag
 #                                       was fetched and verified with the runner's own Git (SIF-DEV-003A, R07).
 #   Both options default to off, so a plain dispatch runs exactly the six jobs of the 0.2.0 run (46499949582).
+# SIF-DEV-005 (after hosted run 47554566645 of the candidate at 94dd5dd: 3 jobs passed, 8 failed): the evidence step now
+# reports partial evidence after a driver failure and fails only when a successful driver left required evidence missing
+# (R12); the Git 2.32.0 tarball is downloaded by a bounded, retrying, HTTP/1.1, checksum-gated script with three official
+# kernel.org locations (R11). SIF-DEV-005A (R13, R14): the macOS jobs run a bounded diagnostic and the targeted R09/R10 tests before the driver
+# (inside this workflow, not a separate one). R08 to R10 are test and harness corrections, not workflow changes. Not yet run on hosted runners.
 # Triggers: workflow_dispatch only. There is no push or pull_request trigger.
 # Permissions: contents: read. No secrets, no deployment or publication credentials.
 # No artifact upload and no cache. Results are read from the job logs.
@@ -32,7 +37,7 @@
 # On a Windows runner RUNNER_TEMP is a drive path with backslashes, and GNU tar in Git Bash rejects it as a -C argument
 # (reproduced locally: "tar: C\:\\Users...: Cannot open"); the shell's own `cd` accepts it.
 #
-# Timeouts (SIF-DEV-003): the suite has 713 tests, up from 465. The 0.2.0 hosted Windows driver step took 266 to 405
+# Timeouts (SIF-DEV-003, count updated in SIF-DEV-005): the suite has 725 tests, up from 465. The 0.2.0 hosted Windows driver step took 266 to 405
 # seconds; scaled by the test count and the added differential, about 10 to 15 minutes is expected, and a local
 # Windows 11 machine needed about 15 minutes for one suite run. The job limit is therefore 60 minutes. Public
 # repositories use standard runners at no charge (GitHub billing documentation, checked 2026-12-05); the macOS
@@ -112,16 +117,17 @@ jobs:
           git -c core.autocrlf=false archive v0.2.0 src | (cd "$RUNNER_TEMP/baseline" && tar -x)
 
       - name: Run the CI driver (tests, packaging, offline install, CLI demonstrations, differential)
+        id: driver
         run: python beta/proposed-ci/ci_check.py --artifacts "$RUNNER_TEMP/siftelo-artifacts" --baseline-src "$RUNNER_TEMP/baseline/src"
 
-      - name: Record checksums, test counts and the per-test skip inventory
+      # SIF-DEV-005 R12. Runs even after a failure, is told the driver step's outcome, and reports the partial evidence
+      # that exists. After a driver failure it exits 0 (the driver step keeps the job red and its error stays the
+      # first error); after a driver success it FAILS if any required evidence file is missing or contradicts.
+      - name: Record the evidence (partial after a failure; required after a success)
         if: ${{ !cancelled() }}
-        run: |
-          cd "$RUNNER_TEMP/siftelo-artifacts"
-          echo "SHA-256 checksums written by the driver:"
-          cat SHA256SUMS.txt
-          for f in skip-inventory-*.txt; do echo "== $f"; cat "$f"; done
-          python -c "import json; r = json.load(open('BUILD-REPORT.json')); print('tests:', [(t['label'], t['ran'], t['counts'], t['seconds']) for t in r['tests']]); print('reproducibility:', r['reproducibility']); print('differential:', r.get('differential'))"
+        env:
+          DRIVER_OUTCOME: ${{ steps.driver.outcome }}
+        run: python beta/proposed-ci/record_evidence.py --artifacts "$RUNNER_TEMP/siftelo-artifacts" --driver-outcome "$DRIVER_OUTCOME"
 
   validate-macos:
     if: ${{ inputs.include_macos }}
@@ -166,29 +172,59 @@ jobs:
           probe="$(mktemp -d)"; touch "$probe/Probe"; if [ -e "$probe/probe" ]; then echo "file system: case-insensitive"; else echo "file system: case-sensitive"; fi
 
       - name: Install the build backend (setuptools 84.2.1, hash-checked, binary only)
+        id: backend
         run: |
           printf '%s\n' "setuptools==84.2.1 --hash=sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2 --hash=sha256:3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc" > build-requirements.txt
           python -m pip install --only-binary=:all: --require-hashes --no-deps --disable-pip-version-check -r build-requirements.txt
           python -c "import setuptools as s; v = tuple(int(x) for x in s.__version__.split('.')[:2]); print('setuptools', s.__version__); assert v >= (84, 1), 'setuptools below 84.1.0 is refused'"
 
       - name: Export the v0.2.0 baseline source for the differential
+        id: baseline
         run: |
           git fetch --no-tags --depth 1 origin "refs/tags/v0.2.0:refs/tags/v0.2.0"
           test "$(git rev-parse 'v0.2.0^{commit}')" = "56128a251dc650148c8e273e6902cd91eade4e08"
           mkdir -p "$RUNNER_TEMP/baseline"
           git -c core.autocrlf=false archive v0.2.0 src | (cd "$RUNNER_TEMP/baseline" && tar -x)
 
+      # SIF-DEV-005A (R13, R14). Bounded macOS diagnostic, BEFORE the driver. It prints measurements about the two open
+      # macOS findings (R09: how many index entries Git holds for two Unicode spellings; R10: whether the candidate and
+      # the v0.2.0 baseline refuse to run `git status` with a genuine per-worktree config), uses only synthetic data in
+      # temporary directories and has no network access. Exit 0 conclusive, 1 a finding about Siftelo, 2 inconclusive
+      # (a measurement could not be made). A non-zero exit keeps this job red; the driver below still runs.
+      - name: macOS diagnostic (R09 Unicode names, R10 worktree boundary; synthetic data only)
+        id: diagnostic
+        timeout-minutes: 10
+        run: python beta/proposed-ci/macos_diagnostic.py --candidate-src src --baseline-src "$RUNNER_TEMP/baseline/src" --race-runs 10 --deadline 420
+
+      # The targeted product tests, run on their own so that their result is visible apart from the 724-test run.
+      # Test modules are top-level (the tests import `helpers` as a module), so they are selected with `discover -s tests`.
+      - name: macOS diagnostic, targeted tests (R09 module once, R10 boundary class five times)
+        id: diagnostic-tests
+        if: ${{ !cancelled() && steps.baseline.outcome == 'success' }}
+        timeout-minutes: 10
+        run: |
+          failed=0
+          python -m unittest discover -s tests -p "test_sif_b17_status_z.py" -v || failed=1
+          for i in 1 2 3 4 5; do
+            echo "== R10 repetition $i"
+            python -m unittest discover -s tests -p "test_trc003.py" -k WorktreeConfigBoundary -v || failed=1
+            python -m unittest discover -s tests -p "test_sif_dev005_r10_worktree_fixture.py" -v || failed=1
+          done
+          exit $failed
+
       - name: Run the CI driver (tests, packaging, offline install, CLI demonstrations, differential)
+        id: driver
+        if: ${{ !cancelled() && steps.backend.outcome == 'success' && steps.baseline.outcome == 'success' }}
         run: python beta/proposed-ci/ci_check.py --artifacts "$RUNNER_TEMP/siftelo-artifacts" --baseline-src "$RUNNER_TEMP/baseline/src"
 
-      - name: Record checksums, test counts and the per-test skip inventory
+      # SIF-DEV-005 R12. Runs even after a failure, is told the driver step's outcome, and reports the partial evidence
+      # that exists. After a driver failure it exits 0 (the driver step keeps the job red and its error stays the
+      # first error); after a driver success it FAILS if any required evidence file is missing or contradicts.
+      - name: Record the evidence (partial after a failure; required after a success)
         if: ${{ !cancelled() }}
-        run: |
-          cd "$RUNNER_TEMP/siftelo-artifacts"
-          echo "SHA-256 checksums written by the driver:"
-          cat SHA256SUMS.txt
-          for f in skip-inventory-*.txt; do echo "== $f"; cat "$f"; done
-          python -c "import json; r = json.load(open('BUILD-REPORT.json')); print('tests:', [(t['label'], t['ran'], t['counts'], t['seconds']) for t in r['tests']]); print('reproducibility:', r['reproducibility']); print('differential:', r.get('differential'))"
+        env:
+          DRIVER_OUTCOME: ${{ steps.driver.outcome }}
+        run: python beta/proposed-ci/record_evidence.py --artifacts "$RUNNER_TEMP/siftelo-artifacts" --driver-outcome "$DRIVER_OUTCOME"
 
   validate-git-floor:
     if: ${{ inputs.include_git_floor }}
@@ -253,7 +289,13 @@ jobs:
       - name: Build Git 2.32.0 from the checksum-verified release tarball (installed, not yet on PATH)
         run: |
           test -f /usr/include/zlib.h || { echo "zlib development headers are missing on this image: a defect of this job, not a finding about Siftelo"; exit 1; }
-          curl --proto '=https' --tlsv1.2 -fsSL --max-time 300 -o "$RUNNER_TEMP/git-2.32.0.tar.xz" "https://mirrors.edge.kernel.org/pub/software/scm/git/git-2.32.0.tar.xz"
+          # SIF-DEV-005 R11: bounded download (HTTP/1.1, 3 attempts per URL, 900 s in total, three official kernel.org
+          # locations of the same file) that accepts only bytes whose SHA-256 equals the pinned value; a mismatch is
+          # never retried and never falls back. The check is then repeated here, unchanged from SIF-DEV-003A.
+          bash beta/proposed-ci/fetch_git_source.sh "$RUNNER_TEMP/git-2.32.0.tar.xz" 68a841da3c4389847ecd3301c25eb7e4a51d07edf5f0168615ad6179e3a83623 \
+            "https://mirrors.edge.kernel.org/pub/software/scm/git/git-2.32.0.tar.xz" \
+            "https://cdn.kernel.org/pub/software/scm/git/git-2.32.0.tar.xz" \
+            "https://www.kernel.org/pub/software/scm/git/git-2.32.0.tar.xz"
           echo "68a841da3c4389847ecd3301c25eb7e4a51d07edf5f0168615ad6179e3a83623  $RUNNER_TEMP/git-2.32.0.tar.xz" | sha256sum -c -
           tar -xJf "$RUNNER_TEMP/git-2.32.0.tar.xz" -C "$RUNNER_TEMP"
           make -C "$RUNNER_TEMP/git-2.32.0" -j"$(nproc)" prefix="$RUNNER_TEMP/git-2.32.0-install" NO_GETTEXT=1 NO_TCLTK=1 NO_PERL=1 NO_PYTHON=1 NO_EXPAT=1 NO_CURL=1 NO_OPENSSL=1 install
@@ -287,15 +329,17 @@ jobs:
           echo "Git 2.32.0 export equals the runner-Git export"
 
       - name: Run the CI driver with Git 2.32.0
+        id: driver
         run: |
           source "$RUNNER_TEMP/activate-git-2.32.0.sh"
           export GIT_ALLOW_PROTOCOL=file
           python beta/proposed-ci/ci_check.py --artifacts "$RUNNER_TEMP/siftelo-artifacts" --baseline-src "$RUNNER_TEMP/baseline/src"
 
-      - name: Record checksums, test counts and the per-test skip inventory
+      # SIF-DEV-005 R12. Runs even after a failure, is told the driver step's outcome, and reports the partial evidence
+      # that exists. After a driver failure it exits 0 (the driver step keeps the job red and its error stays the
+      # first error); after a driver success it FAILS if any required evidence file is missing or contradicts.
+      - name: Record the evidence (partial after a failure; required after a success)
         if: ${{ !cancelled() }}
-        run: |
-          cd "$RUNNER_TEMP/siftelo-artifacts"
-          cat SHA256SUMS.txt
-          for f in skip-inventory-*.txt; do echo "== $f"; cat "$f"; done
-          python -c "import json; r = json.load(open('BUILD-REPORT.json')); print('git:', r['git']); print('tests:', [(t['label'], t['ran'], t['counts'], t['seconds']) for t in r['tests']]); print('differential:', r.get('differential'))"
+        env:
+          DRIVER_OUTCOME: ${{ steps.driver.outcome }}
+        run: python beta/proposed-ci/record_evidence.py --artifacts "$RUNNER_TEMP/siftelo-artifacts" --driver-outcome "$DRIVER_OUTCOME"

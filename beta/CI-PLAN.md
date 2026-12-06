@@ -1,5 +1,7 @@
 # Siftelo: continuous-integration plan (active, manual trigger only)
 
+> **Hosted result for the candidate (SIF-DEV-004, run 47554566645, commit `94dd5dd`): 3 of 11 jobs passed, 8 failed. This is the latest hosted result and it is a failure.** SIF-DEV-005 corrected the causes it could establish (see "SIF-DEV-005" at the end); none of the corrections has run on a hosted runner, and the macOS findings are **not explained**.
+>
 > **Release-candidate note (SIF-DEV-003).** This source tree is the local, unpublished release candidate `0.3.0rc1`. The currently supported public release is **0.2.0** (GitHub prerelease `v0.2.0`). The workflow and driver were prepared for the candidate in SIF-DEV-003; they have **not** been run for it. Everything below that says "six jobs" and "465 tests" describes the 0.2.0 run; the changes for the candidate are listed in the section "Changes for the 0.3.0 candidate".
 
 Status: the workflow is in `.github/workflows/ci-manual-validation.yml` and has run twice on GitHub-hosted runners:
@@ -130,7 +132,7 @@ a pin needs owner review before the next hosted run.
   package `__version__` and the driver together.
 - **Inputs.** The clean copies are made with LF line endings, so a CRLF Windows checkout builds the same wheel as an LF checkout
   (`--line-endings preserve` disables this for diagnosis). Cause and scope: `beta/BUILD-PROCEDURE.md`.
-- **Timeouts.** One unittest run may take 3600 s (the Windows 11 machine needed about 15 minutes for 705 tests; the 0.2.0 hosted
+- **Timeouts.** One unittest run may take 3600 s (the Windows 11 machine needed about 15 minutes for 705 tests, and 949 s for 724 in SIF-DEV-005; the 0.2.0 hosted
   Windows driver step took 266 to 405 s for 465 tests, twice). The job limit is 60 minutes, up from 20.
 - **Test reporting.** Both test runs are verbose; each writes its log and a per-test skip inventory, and the driver fails if the
   skip lines do not add up to the reported skip count or if the repository and the sdist ran different tests.
@@ -138,10 +140,45 @@ a pin needs owner review before the next hosted run.
   licence expression and files, no `Requires-Dist`), no credential patterns or local development paths, sdist top-level
   allow-list and forbidden path components, a clean environment holding only `siftelo`, and the new deployment-evidence
   demonstration (exit 3, then 1).
-- **Differential.** With `--baseline-src` (an LF export of the `v0.2.0` tag's `src`), the driver runs the 90 harness self-tests and
+- **Differential.** With `--baseline-src` (an LF export of the `v0.2.0` tag's `src`), the driver runs the 99 harness self-tests (90 before SIF-DEV-005) and
   the strengthened 34-case differential (`beta/proposed-ci/differential/`). The workflow passes it on every job.
 - **Optional jobs.** `include_macos` adds `macos-15` (Apple silicon) and `macos-15-intel` with Python 3.11 and 3.13, all standard
   runners that are free for public repositories. `include_git_floor` adds `ubuntu-22.04` with Git 2.32.0 built from the
   SHA-256-verified release tarball. Both default to off. The Git 2.32.0 job has never run; its build step may need adjusting.
 - **Unchanged.** Manual trigger only, `contents: read`, no secrets, no artifact upload, no cache, the two action pins (still the
   latest releases, no published advisory), setuptools 84.2.1 with hashes (still the latest release, no published advisory).
+
+## SIF-DEV-005: corrections after hosted run 47554566645 (local, not yet run on a hosted runner)
+
+Hosted run [47554566645](https://github.com/MdAbdurRazzaq/siftelo/actions/runs/47554566645) of the candidate (`94dd5dd`): the three
+Windows jobs passed; the three Ubuntu jobs, the four macOS jobs and the Git 2.32.0 job failed. Nothing was published or released.
+
+| finding | what failed | what is established | local correction |
+|---|---|---|---|
+| R08 | Ubuntu: `test_wrong_case_directory_component_becoming_verified_is_caught` | **Confirmed.** On a case-sensitive file system a wrong-case reference does not resolve, so the mutation changes no output | capability probe (not an OS name), a deterministic case overlay for the differential (`--case-overlay`, simulation only) and a second, simulated 34-case pass in the driver; comparator and permitted-change rules unchanged |
+| R09 | macOS: `test_composed_and_decomposed_unicode_are_different_names_and_not_normalised` | Siftelo's status parser is exact (**confirmed**). Why only the composed name reached Git's index on macOS is **a hypothesis** (Git precomposes command-line arguments) | names staged through stdin; the strict test skips by index-content capability; byte-level and oracle tests added; no normalisation added |
+| R10 | macOS: `test_config_worktree_detected_when_path_contains_glob_characters` (`status_inspected=True`) | **Cause not established.** The fixture was fragile (**confirmed**: a hand-made `.git/worktrees/w1` without `gitdir` is stale to Git and `git worktree prune` removes it, which reproduces the hosted symptom). That Git's background maintenance did this on macOS is **a hypothesis**, not reproduced | genuine linked-worktree fixture, maintenance disabled in test Git runs, fixture-integrity assertions with a self-diagnosing message; the security boundary and its assertion are unchanged |
+| R11 | Git 2.32.0 tarball: `curl: (92) HTTP/2 stream 0 was not closed cleanly` | a single unretried HTTP/2 download | `fetch_git_source.sh`: HTTP/1.1, 3 attempts per URL, 900 s budget, three official kernel.org URLs, pinned SHA-256 retained, a mismatch is never retried (not yet exercised against the real hosts) |
+| R12 | evidence step failed after a driver failure | **Confirmed.** It read files that exist only after a full success | `record_evidence.py`: reports partial evidence after a failure (the driver's failure stays the failure); fails when a successful driver left required evidence missing |
+
+Local results after the SIF-DEV-005 corrections (before SIF-DEV-005A, which added one product test, 725 in all): Windows 11, Python 3.13.3, Git 2.52.0: the complete driver passed (724 tests, 17 skipped; the extracted
+sdist 724, 18 skipped; 99 harness self-tests, 2 skipped; 29 CI-tool self-tests; 34-case differential 23 identical, 11 expected, 0 unexpected).
+Debian 12 container, Python 3.11.2, Git 2.39.5: 724 tests, 34 skipped, 0 failures; harness 99 tests, 0 skipped; differential 27/7/0 real and 23/11/0 simulated.
+The macOS findings need a macOS measurement; the stored proposal (a diagnostic workflow) is **not** part of this repository and has not been requested or run.
+
+### SIF-DEV-005A: macOS diagnostic inside this workflow (local, not yet run on a hosted runner)
+
+GitHub dispatches a manual workflow only if it exists on the default branch, so no separate diagnostic workflow was added. The optional
+macOS jobs (`include_macos`) gained two steps that run **before** the driver, with the inputs, pins, permissions, trigger and runners unchanged:
+
+1. `beta/proposed-ci/macos_diagnostic.py` (standard library only, synthetic data in temporary directories, no network, 30 s per subprocess, at most 20
+   repetitions, 420 s deadline). R09: the original `update-index --cacheinfo` argument staging, stdin staging and `git add`, each with
+   `core.precomposeunicode` true, false and default; index entries, `ls-files -z` and `status -z` bytes, and whether `_parse_status_z` returns exactly them.
+   R10: a genuine linked-worktree fixture evaluated with the candidate **and the v0.2.0 baseline**: fixture presence and metadata paths before and after,
+   `status_inspected`, and whether `git status` ran (a `git` shim on `PATH`). The old hand-made entry is measured as a control. Results: conclusive (exit 0),
+   finding (1), inconclusive (2); a measurement error is never reported as success. No cause is asserted for the original macOS failure.
+2. The targeted tests, with top-level module names (`unittest discover -s tests -p ...`; the tests import `helpers` as a module): the R09 module once and the R10 boundary class five times.
+
+The driver step runs afterwards whatever the diagnostic did (`!cancelled()` and the backend and baseline steps succeeded). The R09 strict test now skips only when
+Git holds **exactly one** of the two expected index entries; zero, unexpected or more than two entries fail it, and its raw-output oracle must be non-empty.
+Intended next hosted run: one dispatch with `include_macos` and `include_git_floor` both true (11 jobs).

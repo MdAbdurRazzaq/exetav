@@ -110,14 +110,21 @@ FORBIDDEN_SUFFIXES = (".pyc", ".pyo", ".pem", ".key", ".pfx", ".zip", ".whl", ".
 
 
 class CheckFailed(Exception):
-    """A check did not produce the expected result."""
+    """A check did not produce the expected result. `proc` is the finished process, when there was one."""
+
+    def __init__(self, message: str, proc: subprocess.CompletedProcess | None = None) -> None:
+        super().__init__(message)
+        self.proc = proc
 
 
 REPORT: dict = {"checks": []}
+PASSED_STEPS: list[str] = []   # every "ok" line printed so far (SIF-DEV-005 R12: kept for the failure evidence)
 
 
 def log(message: str) -> None:
     print(message, flush=True)
+    if message.startswith("ok "):
+        PASSED_STEPS.append(message[3:].strip())
 
 
 def record(name: str, ok: bool = True, **detail) -> None:
@@ -125,16 +132,25 @@ def record(name: str, ok: bool = True, **detail) -> None:
 
 
 def run(label: str, argv: list[str], *, expect: int = 0, cwd: Path | None = None,
-        env: dict[str, str] | None = None, timeout: int = TIMEOUT_SECONDS) -> subprocess.CompletedProcess:
-    """Run one command without a shell and require exactly the expected exit code."""
+        env: dict[str, str] | None = None, timeout: int = TIMEOUT_SECONDS,
+        log_to: Path | None = None) -> subprocess.CompletedProcess:
+    """Run one command without a shell and require exactly the expected exit code.
+
+    `log_to` (SIF-DEV-005 R12): the complete stdout and stderr are written there BEFORE the exit code is judged, so a
+    failing step leaves its whole output behind, not only the 30 lines the error message quotes. A timeout leaves
+    nothing to write (the process is gone), and says so in the exception.
+    """
     full_env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     if env:
         full_env.update(env)
     proc = subprocess.run(argv, cwd=str(cwd) if cwd else None, capture_output=True, text=True,
                           encoding="utf-8", errors="replace", env=full_env, timeout=timeout, shell=False)
+    if log_to is not None:
+        log_to.write_text(f"# {label}\n# argv: {argv}\n# exit code: {proc.returncode} (expected {expect})\n"
+                          f"## stdout\n{proc.stdout}\n## stderr\n{proc.stderr}", encoding="utf-8", newline="\n")
     if proc.returncode != expect:
         tail = "\n".join((proc.stdout + proc.stderr).splitlines()[-30:])
-        raise CheckFailed(f"{label}: expected exit {expect}, got {proc.returncode}\n{tail}")
+        raise CheckFailed(f"{label}: expected exit {expect}, got {proc.returncode}\n{tail}", proc)
     log(f"ok   {label}: exit {proc.returncode}")
     return proc
 
@@ -172,10 +188,24 @@ def summarise_unittest(output: str) -> dict:
 
 def run_tests(label: str, cwd: Path, artifacts: Path) -> dict:
     """Run the unit tests verbosely, keep the log and the skip inventory, and fail on any failure or error."""
-    proc = run(label, [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"], cwd=cwd,
-               timeout=TEST_TIMEOUT_SECONDS)
-    summary = summarise_unittest(proc.stderr)
     stem = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")
+    try:
+        proc = run(label, [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"], cwd=cwd,
+                   timeout=TEST_TIMEOUT_SECONDS)
+    except CheckFailed as exc:
+        # SIF-DEV-005 R12: a failed run still leaves its verbose log, its counts and the skips it did record.
+        if exc.proc is not None:
+            (artifacts / f"test-log-{stem}.txt").write_text(exc.proc.stderr, encoding="utf-8", newline="\n")
+            failed = summarise_unittest(exc.proc.stderr)
+            (artifacts / f"skip-inventory-{stem}.txt").write_text(
+                f"# {label}: FAILED RUN (partial evidence), ran {failed['ran']}, verdict {failed['verdict']}, "
+                f"counts {failed['counts']}, python {platform.python_version()}, {platform.system()}\n# test | reason\n"
+                + "".join(f"{i} | {r}\n" for i, r in failed["skips"]), encoding="utf-8", newline="\n")
+            REPORT.setdefault("tests", []).append({"label": label, "ran": failed["ran"], "verdict": failed["verdict"],
+                                                   "counts": failed["counts"], "seconds": failed["seconds"],
+                                                   "skipped_tests": [f"{i} | {r}" for i, r in failed["skips"]]})
+        raise
+    summary = summarise_unittest(proc.stderr)
     (artifacts / f"test-log-{stem}.txt").write_text(proc.stderr, encoding="utf-8", newline="\n")
     skipped = summary["counts"].get("skipped", 0)
     if summary["verdict"] != "OK" or summary["ran"] is None or len(summary["skips"]) != skipped:
@@ -189,6 +219,25 @@ def run_tests(label: str, cwd: Path, artifacts: Path) -> dict:
         f"(log and per-test skip inventory written)")
     return {"label": label, **{k: summary[k] for k in ("ran", "seconds", "verdict", "counts")},
             "skipped_tests": [f"{i} | {r}" for i, r in summary["skips"]]}
+
+
+def run_tool_tests(artifacts: Path) -> dict:
+    """Tests of this driver, of the evidence step and of the Git download script (SIF-DEV-005 R11, R12).
+
+    They live next to the driver (not in `tests/`) because the source distribution does not carry beta/proposed-ci.
+    """
+    tools = REPO / "beta" / "proposed-ci"
+    proc = run("CI tool self-tests", [sys.executable, "-m", "unittest", "discover", "-s", str(tools), "-p",
+                                      "test_ci_tools.py", "-v"], cwd=tools, timeout=TEST_TIMEOUT_SECONDS,
+               log_to=artifacts / "ci-tool-tests-log.txt")
+    summary = summarise_unittest(proc.stderr)
+    if summary["verdict"] != "OK" or summary["ran"] is None:
+        raise CheckFailed(f"CI tool self-tests: unexpected summary {summary['verdict']!r}, ran {summary['ran']}")
+    (artifacts / "ci-tool-tests-skips.txt").write_text(
+        f"# CI tool self-tests: ran {summary['ran']}, skipped {summary['counts'].get('skipped', 0)}\n# test | reason\n"
+        + "".join(f"{i} | {r}\n" for i, r in summary["skips"]), encoding="utf-8", newline="\n")
+    log(f"     Ran {summary['ran']} CI tool tests, OK, skipped={summary['counts'].get('skipped', 0)}")
+    return {"ran": summary["ran"], "counts": summary["counts"], "skipped_tests": [f"{i} | {r}" for i, r in summary["skips"]]}
 
 
 def sha256_of(path: Path) -> str:
@@ -439,17 +488,40 @@ def run_differential(sdist_root: Path, baseline_src: Path, work: Path, artifacts
     harness = run("differential harness self-tests", [sys.executable, "-m", "unittest", "discover", "-s", str(tools),
                                                        "-p", "test_differential.py", "-v"], cwd=tools,
                   env={"SIFTELO_NEW_SRC": str(sdist_root / "src"), "SIFTELO_BASE_SRC": str(baseline_src)},
-                  timeout=DIFFERENTIAL_TIMEOUT_SECONDS)
+                  timeout=DIFFERENTIAL_TIMEOUT_SECONDS, log_to=artifacts / "differential-harness-selftests-log.txt")
     harness_summary = summarise_unittest(harness.stderr)
     out = artifacts / "differential"
     proc = run("differential, baseline versus candidate", [sys.executable, str(tools / "differential.py"),
                                                            str(baseline_src), str(sdist_root / "src"),
                                                            str(work / "differential-scratch"), str(out)],
-               timeout=DIFFERENTIAL_TIMEOUT_SECONDS)
+               timeout=DIFFERENTIAL_TIMEOUT_SECONDS, log_to=artifacts / "differential-log.txt")
     tail = [line for line in proc.stdout.splitlines() if line.strip()][-3:]
     log("     " + " | ".join(tail))
-    return {"harness_ran": harness_summary["ran"], "harness_verdict": harness_summary["verdict"],
-            "console_tail": tail}
+    result = {"harness_ran": harness_summary["ran"], "harness_verdict": harness_summary["verdict"],
+              "harness_skipped": harness_summary["counts"].get("skipped", 0), "console_tail": tail}
+    # SIF-DEV-005 R08: on a case-sensitive file system a wrong-case reference does not resolve, so the B18 category
+    # cannot change an outcome and the run above could not exercise it. The same 34 cases run again with case-
+    # insensitive resolution SIMULATED (case_overlay.py), so B18 is exercised on every operating system.
+    if not case_insensitive_directory(work):
+        simulated = run("differential under simulated case-insensitive resolution",
+                        [sys.executable, str(tools / "differential.py"), str(baseline_src), str(sdist_root / "src"),
+                         str(work / "differential-scratch-simulated"), str(artifacts / "differential-simulated"),
+                         "--case-overlay", "--prefix", "simulated"],
+                        timeout=DIFFERENTIAL_TIMEOUT_SECONDS, log_to=artifacts / "differential-simulated-log.txt")
+        result["simulated_console_tail"] = [line for line in simulated.stdout.splitlines() if line.strip()][-3:]
+        log("     " + " | ".join(result["simulated_console_tail"]))
+    result["real_file_system_case_insensitive"] = case_insensitive_directory(work)
+    return result
+
+
+def case_insensitive_directory(directory: Path) -> bool:
+    """True when a file created as `CaseProbe` is found as `caseprobe` in `directory` (a real lookup, not a guess)."""
+    probe = directory / "CaseProbe.tmp"
+    probe.write_text("x", encoding="utf-8")
+    try:
+        return (directory / "caseprobe.TMP").exists()
+    finally:
+        probe.unlink()
 
 
 def main() -> int:
@@ -474,7 +546,35 @@ def main() -> int:
     if artifacts.exists() and any(artifacts.iterdir()):
         raise SystemExit("FAIL: --artifacts must be a new or empty directory")
     artifacts.mkdir(parents=True, exist_ok=True)
+    try:
+        return run_all(args, artifacts)
+    except BaseException as exc:
+        # SIF-DEV-005 R12: whatever stopped the run (a failed check, a crash, an interrupt), what exists is described
+        # and checksummed, and the original failure is re-raised unchanged. Nothing is turned into a success.
+        write_failure_evidence(artifacts, f"{type(exc).__name__}: {exc}")
+        raise
 
+
+def write_failure_evidence(artifacts: Path, failure: str) -> None:
+    """Describe a failed run: BUILD-REPORT.json with status "failed", and PARTIAL-SHA256SUMS.txt for what exists.
+
+    `SHA256SUMS.txt` is never written here: it means "checksums of the wheel and the sdist of a passing run" and must
+    not exist for a failed one. Failures while writing this evidence are reported and never replace `failure`.
+    """
+    try:
+        REPORT.update({"status": "failed", "failure": failure, "completed_checks": list(PASSED_STEPS)})
+        (artifacts / "BUILD-REPORT.json").write_text(json.dumps(REPORT, indent=1, sort_keys=True, default=str) + "\n",
+                                                     encoding="utf-8", newline="\n")
+        names = sorted(f.name for f in artifacts.iterdir()
+                       if f.is_file() and f.name not in ("PARTIAL-SHA256SUMS.txt", "SHA256SUMS.txt"))
+        lines = [f"{sha256_of(artifacts / name)}  {name}" for name in names]
+        (artifacts / "PARTIAL-SHA256SUMS.txt").write_text("\n".join(lines) + ("\n" if lines else ""),
+                                                          encoding="utf-8", newline="\n")
+    except OSError as exc:  # pragma: no cover - disk problems only
+        log(f"WARNING: failure evidence could not be written completely: {exc}")
+
+
+def run_all(args: argparse.Namespace, artifacts: Path) -> int:
     if not CANONICAL_VERSION.match(VERSION):
         raise CheckFailed(f"pyproject version {VERSION!r} is not canonical PEP 440")
     log(f"python: {sys.version.splitlines()[0]} ({sys.executable})")
@@ -484,9 +584,11 @@ def main() -> int:
     REPORT.update({"version": VERSION, "python": platform.python_version(), "platform": platform.platform(),
                    "git": git_version, "setuptools": setuptools.__version__, "line_endings": args.line_endings})
 
-    tests = []
+    tests: list = []
+    REPORT["tests"] = tests
     if not args.skip_tests:
         tests.append(run_tests("unit tests, repository", REPO, artifacts))
+        REPORT["ci_tool_tests"] = run_tool_tests(artifacts)
 
     if args.source_date_epoch is not None:
         epoch = args.source_date_epoch
@@ -590,6 +692,7 @@ def main() -> int:
                                SDIST_NAME: sha256_of(artifacts / SDIST_NAME), "sdist_digests": digest_a}
 
     REPORT["tests"] = tests
+    REPORT["status"] = "skipped-tests" if args.skip_tests else "passed"
     (artifacts / "BUILD-REPORT.json").write_text(json.dumps(REPORT, indent=1, sort_keys=True) + "\n",
                                                  encoding="utf-8", newline="\n")
     if args.skip_tests:

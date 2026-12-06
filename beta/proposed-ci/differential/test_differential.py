@@ -29,6 +29,7 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
+import case_overlay  # noqa: E402
 import differential_lib as dl  # noqa: E402
 from differential_lib import ABSENT, Run, compare_case  # noqa: E402
 
@@ -61,6 +62,10 @@ PRELUDES = {
                      "    return out\n"
                      "gitinspect._parse_status_z = _legacy\n") % str(TOOLS),
 }
+
+
+# SIF-DEV-005 R08: simulated case-insensitive resolution (see case_overlay.py), for case-sensitive file systems.
+OVERLAY_PRELUDE = ("import sys\n" f"sys.path.insert(0, {str(TOOLS)!r})\n" "import case_overlay\n" "case_overlay.install()\n")
 
 
 def git(repo, *args):
@@ -164,8 +169,14 @@ class _Fixtures(unittest.TestCase):
         put(r, "handoff.md", f"Branch: main\nHEAD: {head}\n\n## Evidence\n\n- `Docs/Plan.md`\n- `docs/Notes.md`\n"
                              "- `Docs/`\n- `reports/run.txt`\n")
         (r / ".git" / "info" / "exclude").write_text("handoff.md\n", encoding="utf-8")
-        cls.b18_case_insensitive = (r / "DOCS" / "plan.md").exists()
-        cls.b18 = pair(capture(NEW_SRC, PRELUDES["no-case-check"], r), capture(NEW_SRC, PRELUDES["none"], r))
+        # SIF-DEV-005 R08: where the file system is case-sensitive, a wrong-case reference does not resolve and B18 cannot
+        # change an outcome. The same synthetic repository is then captured under the deterministic overlay
+        # (case_overlay.py), so every B18 library test runs on Linux too. `b18_simulated` says so.
+        cls.b18_simulated = not (r / "DOCS" / "plan.md").exists()
+        cls.b18_case_insensitive = True  # name kept: "B18 outcomes can be exercised" (really or by simulation)
+        overlay = OVERLAY_PRELUDE if cls.b18_simulated else ""
+        cls.b18 = pair(capture(NEW_SRC, overlay + PRELUDES["no-case-check"], r),
+                       capture(NEW_SRC, overlay + PRELUDES["none"], r))
 
         # B17: non-ASCII names
         r = make_repo(root / "b17", {"README.md": "r\n"})
@@ -693,17 +704,18 @@ class MutatedSources(unittest.TestCase):
             path.write_bytes((text.replace("\n", "\r\n") if crlf else text).encode("utf-8"))
         return dest / "src"
 
-    def harness(self, src: Path, only: str):
+    def harness(self, src: Path, only: str, overlay: bool = False):
         MutatedSources.counter += 1
         out = self.root / f"out{self.counter}"
+        extra = ["--case-overlay"] if overlay else []
         p = subprocess.run([sys.executable, str(TOOLS / "differential.py"), str(BASE_SRC), str(src),
-                            str(self.root / f"scratch{self.counter}"), str(out), "--only", only, "--prefix", "m"],
+                            str(self.root / f"scratch{self.counter}"), str(out), "--only", only, "--prefix", "m", *extra],
                            capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, PYTHONIOENCODING="utf-8"))
         report = (out / "m-report.md").read_text(encoding="utf-8") if (out / "m-report.md").exists() else ""
         return p, report
 
-    def assertCaught(self, replacements, only, fragment=None):
-        p, report = self.harness(self.tree(replacements), only)
+    def assertCaught(self, replacements, only, fragment=None, overlay=False):
+        p, report = self.harness(self.tree(replacements), only, overlay)
         self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
         self.assertIn("UNEXPECTED", report)
         if fragment:
@@ -759,11 +771,113 @@ class MutatedSources(unittest.TestCase):
                             "    files.sort(key=lambda f: (f.path, f.status))\n    return files[:-1] if len(files) > 1 else files\n")],
                           "non-ascii-and-quote-free-names")
 
+    # SIF-DEV-005 R08. Whether a wrong-case reference resolves is a property of the scratch file system, so it is
+    # probed (real files, real lookups) and never inferred from the operating system's name.
+    CASE_MUTATION = [("casecheck.py", "        if part in listing.names:\n            return CaseResult(EXACT)\n",
+                      "        return CaseResult(EXACT)\n")]
+    B18_CASES = ("wrong-case-reference,wrong-case-file-beneath-wrong-case-directories,wrong-case-manifest-evidence,"
+                 "wrong-case-manifest-evidence-with-wrong-hash,wrong-case-and-staged-rename-together")
+
     def test_wrong_case_directory_component_becoming_verified_is_caught(self) -> None:
-        # B18 regression: the exact-case check silently accepting everything
-        self.assertCaught([("casecheck.py", "        if part in listing.names:\n            return CaseResult(EXACT)\n",
-                            "        return CaseResult(EXACT)\n")],
-                          "wrong-case-reference")
+        # B18 regression: the exact-case check silently accepting everything. Real case-insensitive resolution where
+        # the file system has it; the deterministic overlay (case_overlay.py) where it does not.
+        self.assertCaught(self.CASE_MUTATION, "wrong-case-reference", overlay=not scratch_is_case_insensitive())
+
+    def test_the_overlay_catches_the_mutation_on_every_b18_case_it_can_change(self) -> None:
+        self.assertCaught(self.CASE_MUTATION, self.B18_CASES, "declared B18 but all outputs are byte-identical",
+                          overlay=not scratch_is_case_insensitive())
+
+    def test_the_unmutated_copy_passes_all_b18_cases_under_the_overlay(self) -> None:
+        p, report = self.harness(self.tree([]), self.B18_CASES, overlay=True)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr + report)
+        self.assertIn("**UNEXPECTED: 0**", report)
+        self.assertNotIn("not required on this platform", report)  # every B18 case really changed
+        if not scratch_is_case_insensitive():
+            self.assertIn("SIMULATED", report)  # a simulation is always named as one
+
+    def test_without_the_overlay_a_case_sensitive_file_system_cannot_see_the_mutation(self) -> None:
+        # The root cause of the first hosted failure, kept as a test: on a case-sensitive file system the wrong-case
+        # reference does not exist, both products say "stale", and the mutated check is never reached.
+        if scratch_is_case_insensitive():
+            self.skipTest("case-insensitive scratch file system: the mutation is visible without the overlay")
+        p, report = self.harness(self.tree(self.CASE_MUTATION), "wrong-case-reference")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("not required on this platform", report)
+        self.assertNotIn("SIMULATED", report)
+
+
+def scratch_is_case_insensitive() -> bool:
+    """True when a file created as `CaseProbe` is found as `caseprobe` in a fresh temporary directory."""
+    with tempfile.TemporaryDirectory(prefix="diff-case-") as name:
+        probe = Path(name) / "CaseProbe.tmp"
+        probe.write_text("x", encoding="utf-8")
+        return (Path(name) / "caseprobe.TMP").exists()
+
+
+class CaseOverlay(unittest.TestCase):
+    """The simulation itself (SIF-DEV-005 R08). Pure logic first, then the real calls it patches."""
+
+    ROOT = os.path.abspath(os.sep)  # absolute on every platform (a drive root on Windows)
+
+    @classmethod
+    def at(cls, *names: str) -> str:
+        return os.path.join(cls.ROOT, *names)
+
+    def resolve(self, path, tree):
+        """`tree` maps an absolute directory to the names inside it; every listed name is treated as existing."""
+        files = {os.path.join(d, n) for d, names in tree.items() for n in names}
+        exists = lambda candidate: candidate in files or candidate in tree  # noqa: E731
+        return case_overlay.resolve_case_insensitively(path, exists=exists, listdir=lambda d: tree[d])
+
+    def tree(self, *names: str) -> dict:
+        return {self.ROOT: ["docs"], self.at("docs"): list(names)}
+
+    def test_a_wrong_case_component_resolves_to_the_stored_spelling(self) -> None:
+        tree = self.tree("plan.md")
+        self.assertEqual(self.resolve(self.at("DOCS", "Plan.md"), tree), self.at("docs", "plan.md"))
+        self.assertEqual(self.resolve(self.at("docs", "PLAN.MD"), tree), self.at("docs", "plan.md"))
+
+    def test_an_exact_spelling_is_returned_unchanged(self) -> None:
+        self.assertEqual(self.resolve(self.at("docs", "plan.md"), self.tree("plan.md")), self.at("docs", "plan.md"))
+
+    def test_a_missing_name_stays_missing(self) -> None:
+        tree = self.tree("plan.md")
+        self.assertIsNone(self.resolve(self.at("docs", "other.md"), tree))
+        self.assertIsNone(self.resolve(self.at("nope", "plan.md"), tree))
+
+    def test_an_ambiguous_name_stays_missing(self) -> None:
+        self.assertIsNone(self.resolve(self.at("docs", "plan.md"), self.tree("Plan.md", "PLAN.md")))
+
+    def test_a_relative_path_is_never_resolved(self) -> None:
+        self.assertIsNone(self.resolve("docs/plan.md", self.tree("plan.md")))
+
+    def test_the_patched_calls_on_real_files(self) -> None:
+        if scratch_is_case_insensitive():
+            self.skipTest("case-insensitive scratch file system: nothing to simulate")
+        with tempfile.TemporaryDirectory(prefix="diff-overlay-") as name:
+            root = Path(name)
+            (root / "docs").mkdir()
+            (root / "docs" / "plan.md").write_text("plan\n", encoding="utf-8")
+            wrong = root / "DOCS" / "Plan.md"
+            self.assertFalse(wrong.exists())  # real behaviour before the overlay
+            case_overlay.install()
+            try:
+                self.assertTrue(wrong.exists())
+                self.assertTrue(wrong.is_file())
+                self.assertEqual(os.stat(wrong).st_ino, os.stat(root / "docs" / "plan.md").st_ino)
+                with open(wrong, encoding="utf-8") as fh:  # reading is redirected
+                    self.assertEqual(fh.read(), "plan\n")
+                self.assertEqual(sorted(os.listdir(root)), ["docs"])  # listings keep the stored spelling
+                self.assertEqual(sorted(os.listdir(root / "DOCS")), ["plan.md"])  # a wrong-case directory can be listed
+                with os.scandir(root / "DOCS") as scan:
+                    self.assertEqual([e.name for e in scan], ["plan.md"])
+                with self.assertRaises(FileNotFoundError):  # writing is never redirected
+                    open(root / "DOCS" / "new.txt", "w", encoding="utf-8")
+                self.assertFalse((root / "docs" / "new.txt").exists())
+                self.assertFalse((root / "DOCS" / "other.md").exists())
+            finally:
+                case_overlay.uninstall()
+            self.assertFalse(wrong.exists())  # restored
 
 
 if __name__ == "__main__":

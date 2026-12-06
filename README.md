@@ -231,16 +231,25 @@ identifiers in reports and test comments are kept as references.
 
 **0.3.0rc1 candidate (local, unpublished).** Evidence, in order of independence:
 
-- Windows 11, Python 3.13.3, Git 2.52.0 (agent-reported, produced in this workspace): 713 tests, 696 passed, 17 skipped
-  (POSIX-only file names and permission bits, and two case-sensitive-file-system tests), 0 failures. The extracted
-  source distribution ran the same 713 tests (18 skipped: the CI-driver test needs `beta/proposed-ci`, which the sdist
-  does not carry). The strengthened differential against the v0.2.0 source: 34 cases, 23 identical, 11 expected
-  differences, 0 unexpected.
+- Windows 11, Python 3.13.3, Git 2.52.0 (agent-reported, produced in this workspace, after SIF-DEV-005A): 725 tests, 708
+  passed, 17 skipped (POSIX-only file names and permission bits, and two case-sensitive-file-system tests), 0 failures.
+  The extracted source distribution ran the same 725 tests (18 skipped: the CI-driver test needs `beta/proposed-ci`, which
+  the sdist does not carry). The strengthened differential against the v0.2.0 source: 34 cases, 23 identical, 11 expected
+  differences, 0 unexpected. (The earlier SIF-DEV-003 figure was 713 tests; SIF-DEV-005 added 11 tests.)
+- Linux, Debian 12 container, Python 3.11.2, Git 2.39.5, case-sensitive file system (agent-reported, SIF-DEV-005, run in
+  this workspace; not a hosted run): 725 tests, 691 passed, 34 skipped (Windows-only and case-insensitive-only tests, and
+  one test that needs a Git with the `worktree-prune` maintenance task), 0 failures. The 34-case differential: 27
+  identical, 7 expected, 0 unexpected; the same 34 cases under simulated case-insensitive resolution: 23 identical,
+  11 expected, 0 unexpected. This is **not** the independent Linux review below.
+- **GitHub-hosted run 47554566645 (SIF-DEV-004, the candidate at `94dd5dd`): 3 of 11 jobs passed (the Windows jobs),
+  8 failed** (3 Ubuntu jobs, 4 macOS jobs, the Git 2.32.0 job). The findings and their corrections are in `beta/CI-PLAN.md`
+  ("SIF-DEV-005") and have **not** been re-run on hosted runners. The hosted run is the latest hosted result; it is a failure, not a validation.
 - Linux, Python 3.13.5, Git 2.47.3 (independent review of SIF-DEV-002B, not produced in this workspace): the 705-test
   predecessor of this candidate, 677 passed, 28 skipped, 0 failures. The 8 version-consistency tests added for
   `0.3.0rc1` have not run on Linux. The two skip sets (17 Windows, 28 Linux) do not overlap.
-- **Not run for the candidate:** GitHub-hosted runners, macOS, Python 3.11 and 3.12, Git 2.32 and every Git other than
-  2.52.0 and 2.47.3, and a complete Linux differential. A hosted validation plan awaits the owner's approval.
+- **Not run for the candidate after SIF-DEV-005:** any GitHub-hosted runner, **macOS (two hosted failures there are not
+  explained)**, Git 2.32.0 (the hosted build failed at the download), and every Git other than 2.52.0, 2.47.3 and 2.39.5.
+  Python 3.11 ran only in the local Linux container. A new hosted validation awaits the owner's approval.
 
 The tables and bullets below were recorded for 0.2.0 and 0.1.0 and are kept as written.
 
@@ -329,7 +338,7 @@ Standard `unittest`, using temporary synthetic Git repositories:
 python -m unittest discover -s tests
 ```
 
-The suite contains 713 tests (465 in 0.2.0). Tests that need one platform are skipped on the other. On the Windows 11 machine
+The suite contains 725 tests (713 before SIF-DEV-005; 465 in 0.2.0). Tests that need one platform are skipped on the other. On the Windows 11 machine
 used for the candidate (agent-reported), the 5 POSIX permission-bit tests are skipped and the 4 tests that remove access
 with a Windows ACL run. The accepted v0.2.0 independent Linux validation (Linux, Python 3.13.5, Git 2.47.3, unprivileged
 account) ran the 5 POSIX permission-bit tests, and they passed; its 5 skips were Windows-only tests (see "Tested and
