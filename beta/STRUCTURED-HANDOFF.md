@@ -5,6 +5,10 @@ Siftelo reads any Markdown handoff, and it reads only the explicit markers descr
 generates a handoff automatically, and no repository state is written for you. The author decides what to say and
 what to verify.
 
+**File basics (SIF-DEV-010).** Save the handoff and the manifest as UTF-8; exactly one optional leading byte-order mark is accepted (two or more exit 2). UTF-16 and UTF-32 are refused
+(exit 2). Invalid UTF-8 bytes give an `unknown` finding (exit 3 when nothing of higher priority applies). Keep them out of the working-tree check by listing them in `.git/info/exclude` rather than committing them (a commit moves
+HEAD). In an Evidence section write a file path alone: `src/parser.py:42` is `rejected` and `src/parser.py#L10` in backticks is `stale`.
+
 ## 1. Sections, kept apart
 
 Write each kind of statement under its own heading so a reader (or a reviewer) can tell them apart.

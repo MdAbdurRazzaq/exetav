@@ -1,6 +1,6 @@
 # Siftelo: continuous-integration plan (active, manual trigger only)
 
-> **Hosted result for the candidate (SIF-DEV-004, run 47554566645, commit `94dd5dd`): 3 of 11 jobs passed, 8 failed. This is the latest hosted result and it is a failure.** SIF-DEV-005 corrected the causes it could establish (see "SIF-DEV-005" at the end); none of the corrections has run on a hosted runner, and the macOS findings are **not explained**.
+> **Hosted results for the candidate (accepted results, recorded in SIF-DEV-010 from its authorisation; this workspace did not query GitHub).** Run 47554566645 (SIF-DEV-004, commit `94dd5dd`): 3 of 11 jobs passed, 8 failed (historical failure, kept). Run 47639155514 (commit `cb8878e`): 7 of 11 passed; the four macOS jobs failed at the driver's skip comparison. Run 47647212496 (commit `bc2ef39`): all four active macOS jobs passed. The runtime source is identical at `cb8878e` and `bc2ef39`. Together: successful hosted coverage of all 11 configurations, **not** one successful full-matrix run at one commit. The first-run macOS findings (L-31, L-32) were never explained. See "Hosted results after SIF-DEV-005" at the end. The SIF-DEV-010 changes altered runtime source and have not run on a hosted runner.
 >
 > **Release-candidate note (SIF-DEV-003).** This source tree is the local, unpublished release candidate `0.3.0rc1`. The currently supported public release is **0.2.0** (GitHub prerelease `v0.2.0`). The workflow and driver were prepared for the candidate in SIF-DEV-003; they have **not** been run for it. Everything below that says "six jobs" and "465 tests" describes the 0.2.0 run; the changes for the candidate are listed in the section "Changes for the 0.3.0 candidate".
 
@@ -182,3 +182,23 @@ macOS jobs (`include_macos`) gained two steps that run **before** the driver, wi
 The driver step runs afterwards whatever the diagnostic did (`!cancelled()` and the backend and baseline steps succeeded). The R09 strict test now skips only when
 Git holds **exactly one** of the two expected index entries; zero, unexpected or more than two entries fail it, and its raw-output oracle must be non-empty.
 Intended next hosted run: one dispatch with `include_macos` and `include_git_floor` both true (11 jobs).
+
+
+## Hosted results after SIF-DEV-005 (recorded in SIF-DEV-010)
+
+These three results are accepted results stated in the SIF-DEV-010 authorisation. They were not re-queried from GitHub in this workspace,
+so the table is a record of what was stated, not an independent verification.
+
+| run | commit | result | what it establishes |
+|---|---|---|---|
+| 47554566645 | `94dd5dd` | 3 of 11 passed (the Windows jobs); 8 failed | historical failure, kept; led to SIF-DEV-005 |
+| 47639155514 | `cb8878e` | 7 of 11 passed; the four macOS jobs failed at the driver's skip comparison | the Windows, Ubuntu and Git 2.32.0 jobs passed (the seven that did not fail are the 3 Windows, 3 Ubuntu and 1 Git 2.32.0 job: derived from 11 minus the four macOS failures) |
+| 47647212496 | `bc2ef39` | all four active macOS jobs passed | the SIF-DEV-007 correction (`bc2ef39`) fixed the macOS skip comparison; the runtime source is identical at `cb8878e` and `bc2ef39` |
+
+**What this does and does not show.** Every one of the 11 configurations has passed on a hosted runner, but in two runs at two commits. It is
+**not** a single successful full-matrix run at one final commit, and it covers the runtime source of `bc2ef39`. SIF-DEV-010 changed runtime
+source (`src/siftelo/textio.py` is new; `preflight.py` and `manifest.py` changed), so none of these runs covers the current tree.
+
+**Required before any release:** after the final identity and the release candidate are approved, one hosted run of the full matrix
+(`include_macos` and `include_git_floor` both true, 11 jobs) at the final commit, with the run id and the eleven job results recorded.
+The cause of the first-run macOS findings (L-31, L-32) was never established; passing macOS jobs do not explain it.

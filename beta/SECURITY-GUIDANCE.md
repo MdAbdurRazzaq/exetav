@@ -25,7 +25,10 @@ Do not treat a Siftelo result as a security decision, as an approval, or as evid
   such as `.git/worktrees` is not readable (TRC-023C). An unreadable location is never read as "nothing there".
 - Reads Git metadata outside the project root only when you pass `--allow-external-git-metadata`.
 - Reads files only inside the project root, after following symlinks and junctions. Rejects `..`, absolute paths,
-  drive letters, colons (alternate data streams) and reserved Windows device names.
+  drive letters, colons (alternate data streams) and reserved Windows device names. A handoff link or evidence target that
+  starts with letters and a colon and has no slash before it (`C:\x`, `a.py:42`) is read as a URL-like scheme and ignored
+  without a finding (`LIMITATIONS.md` L-36); it is never opened.
+- Reads the handoff and the manifest as UTF-8 text only. UTF-16 and UTF-32 input, and input that starts with more than one UTF-8 byte-order mark, is refused (exit 2) and not interpreted.
 - Writes nothing. Output goes to standard output only.
 
 ## 3. Guidance for people who run Siftelo

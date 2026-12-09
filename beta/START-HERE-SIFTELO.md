@@ -162,7 +162,10 @@ JSON output.
 3. Choose `--format markdown` (default) to read the report, or `--format json` for a script.
 4. Keep `--allow-external-git-metadata` off unless the Git metadata is outside the root and you control it.
 5. A dirty working tree gives `unknown` items, and a handoff kept as an uncommitted file inside the repository can
-   produce review items. See "Dirty trees" in `LIMITATIONS.md`.
+   produce review items. See "Dirty trees" in `LIMITATIONS.md`. To keep your own handoff and manifest out of that check
+   without committing them (a commit moves HEAD), list their names in `.git/info/exclude`; `QUICKSTART.md` section 4.5 shows how.
+6. Save the handoff and the manifest as UTF-8. One leading byte-order mark is fine (two or more exit 2); UTF-16 (for example `Out-File -Encoding Unicode`) is
+   refused with exit 2. In an Evidence section write a path alone (`src/parser.py`), not `src/parser.py:42`.
 
 ## 7. Read the result
 

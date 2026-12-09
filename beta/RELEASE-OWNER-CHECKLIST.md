@@ -32,8 +32,11 @@ done only when the owner has verified it or approved it in writing.
 Nothing below has been done. Each item needs an explicit owner approval.
 
 1. Review `beta/RELEASE-NOTES-0.3.0.md` (draft) and the intentional behaviour changes in it.
-2. Approve a hosted validation run: commit or push a branch containing the candidate, then dispatch `ci-manual-validation` with the optional
-   macOS and Git 2.32.0 jobs. The new Git 2.32.0 job has never run.
+2. Approve a final hosted validation run (updated in SIF-DEV-010): commit or push a branch containing the final candidate, then dispatch
+   `ci-manual-validation` with `include_macos` and `include_git_floor` both true (11 jobs). Earlier hosted runs (accepted results: run
+   47554566645 at `94dd5dd`, 3 of 11, historical failure; run 47639155514 at `cb8878e`, 7 of 11; run 47647212496 at `bc2ef39`, the four
+   active macOS jobs) show all 11 configurations passing, but in two runs at two commits, and not for the SIF-DEV-010 changes. A single
+   full-matrix run at the final commit is still required after the final identity is approved.
 3. Decide the line-ending policy (`.gitattributes`, `beta/BUILD-PROCEDURE.md` section 6).
 4. Decide whether to publish 0.3.0 only as a GitHub release, or also to a package index. A package-index release needs: a name and
    trademark decision, accounts with two-factor authentication, review of three new actions, two GitHub environments, pending

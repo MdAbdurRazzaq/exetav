@@ -27,10 +27,11 @@ from __future__ import annotations
 import hashlib
 import os
 import posixpath
+import re
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
-from . import casecheck, gitinspect, suggest
+from . import casecheck, gitinspect, suggest, textio
 from .handoff import HandoffDocument, Reference, parse_handoff
 from .manifest import Manifest, ManifestError, load_manifest
 from .paths import PathSafetyError, resolve_within
@@ -153,9 +154,22 @@ def _sha256_file(path: Path) -> tuple[str | None, str | None]:
     return h.hexdigest(), None
 
 
+_OWN_FILE_HINT = (" The handoff or manifest itself is untracked and not ignored, so it counts as a change. To keep it "
+                  "out of this check without committing it (a commit moves HEAD), list it in .git/info/exclude, "
+                  "Git's local ignore file.")
+
+
+def _own_file_hint(changed_files: list, own_files: frozenset[str]) -> str:
+    """Extra sentence when the handoff or manifest is itself an untracked change (SIF-DEV-010). Text only."""
+    if any(c.status == "??" and c.path in own_files for c in changed_files):
+        return _OWN_FILE_HINT
+    return ""
+
+
 def _check_repository(report: PreflightReport, root: Path, handoff: HandoffDocument,
                       manifest: Manifest | None, findings: list[Finding],
-                      allow_external_git_metadata: bool = False) -> gitinspect.RepoState:
+                      allow_external_git_metadata: bool = False,
+                      own_files: frozenset[str] = frozenset()) -> gitinspect.RepoState:
     repo = gitinspect.inspect_repository(root, allow_external_git_metadata=allow_external_git_metadata)
     inspected = repo.status_inspected is True
     report.repository = {
@@ -210,9 +224,10 @@ def _check_repository(report: PreflightReport, root: Path, handoff: HandoffDocum
     if not expected_heads:
         findings.append(Finding("unknown", "repository", "head",
                                 "no supported current revision assertion (HEAD, Commit or SHA) was found",
-                                "handoff", "Add a 'HEAD: <sha>' line or a manifest expected_head if the current "
-                                           "revision should be checked. This does not establish that the handoff "
-                                           "has no revision metadata; unsupported wording is not read."))
+                                "handoff", "Add a line such as 'HEAD: 3f2a9c1' (7 to 40 hex digits) or a manifest "
+                                           "expected_head if the current revision should be checked. This does "
+                                           "not establish that the handoff has no revision metadata; unsupported "
+                                           "wording is not read."))
     for source, expected, evidence in expected_heads:
         if repo.head is None:
             findings.append(Finding("unknown", "repository", "head", "HEAD could not be resolved",
@@ -245,9 +260,9 @@ def _check_repository(report: PreflightReport, root: Path, handoff: HandoffDocum
     if not branch_sources:
         findings.append(Finding("unknown", "repository", "branch",
                                 "no supported current branch assertion (Branch:) was found",
-                                "handoff", "Add a 'Branch: <name>' line or a manifest expected_branch if the current "
-                                           "branch should be checked. This does not establish that the handoff "
-                                           "has no branch metadata; unsupported wording is not read."))
+                                "handoff", "Add a line such as 'Branch: main' or a manifest expected_branch if the "
+                                           "current branch should be checked. This does not establish that the "
+                                           "handoff has no branch metadata; unsupported wording is not read."))
     for source, expected_branch, evidence in branch_sources:
         if repo.branch is None:
             findings.append(Finding("unknown", "repository", "branch",
@@ -280,7 +295,8 @@ def _check_repository(report: PreflightReport, root: Path, handoff: HandoffDocum
         findings.append(Finding("unknown", "repository", "working-tree",
                                 _clip(f"{len(repo.changed_files)} changed or untracked path(s){more}: {shown}"),
                                 "repository",
-                                "Uncommitted changes are not covered by the recorded revision; review them."))
+                                "Uncommitted changes are not covered by the recorded revision; review them."
+                                + _own_file_hint(repo.changed_files, own_files)))
     return repo
 
 
@@ -349,6 +365,23 @@ def _present(path: Path) -> bool:
         return True
 
 
+_LOCATOR_RE = re.compile(r"^(?P<path>[^:]*[^:\s]):\d+(?:[-:]\d+)?$")
+_FRAGMENT_HINT = (" A '#' fragment is removed from a link target but not from a backticked path; write the file "
+                  "path alone, or use a link.")
+
+
+def _locator_hint(target: str) -> str:
+    """SIF-DEV-010: advice when a rejected target ends in a source-line locator (`file:42`, `file:10-20`, `file:3:7`).
+
+    Text only. The target is still rejected: a colon in a path is a security-boundary rule (NTFS alternate data
+    streams), and the line is not checked either way."""
+    match = _LOCATOR_RE.match(target)
+    if not match:
+        return ""
+    return (f" This looks like a source-line locator (file:line). References are checked as file paths only; "
+            f"write '{match.group('path')}' without the suffix.")
+
+
 def _check_one_reference(root: Path, handoff_rel: str, ref: Reference, findings: list[Finding],
                          verifier: casecheck.CaseVerifier | None = None,
                          suggester: suggest.RenameSuggester | None = None) -> None:
@@ -358,7 +391,7 @@ def _check_one_reference(root: Path, handoff_rel: str, ref: Reference, findings:
         resolved = resolve_within(root, relative)
     except PathSafetyError as exc:
         findings.append(Finding("rejected", "reference", ref.target, _clip(str(exc)), evidence,
-                                "Use a path inside the project root."))
+                                "Use a path inside the project root." + _locator_hint(ref.target)))
         return
     except OSError as exc:
         findings.append(_unexaminable("reference", ref.target, exc, evidence))
@@ -373,6 +406,8 @@ def _check_one_reference(root: Path, handoff_rel: str, ref: Reference, findings:
         advice = "Update or remove the reference in the handoff."
         if suggester is not None:  # SIF-B02: advisory text only; the finding stays stale
             advice = suggester.extend(advice, relative)
+        if ref.kind == "evidence_path" and "#" in ref.target:
+            advice += _FRAGMENT_HINT
         findings.append(Finding("stale", "reference", ref.target,
                                 "referenced path does not exist", evidence, advice))
         return
@@ -583,7 +618,19 @@ def run_preflight(project_root: str | Path, handoff_path: str | Path,
     if len(raw) > MAX_HANDOFF_BYTES:
         report.errors.append("handoff exceeds 1 MiB")
         return report
-    handoff = parse_handoff(raw.decode("utf-8", errors="replace"), handoff_rel)
+    if textio.looks_like_wide_text(raw):
+        report.errors.append(textio.not_utf8_text_message("handoff"))
+        return report
+    if textio.has_repeated_utf8_bom(raw):
+        report.errors.append(textio.repeated_bom_message("handoff"))
+        return report
+    text, bad_line = textio.decode_lossy(textio.strip_utf8_bom(raw))
+    handoff = parse_handoff(text, handoff_rel)
+    if bad_line is not None:
+        # Not silent (SIF-DEV-010): undecodable bytes were replaced, so text may be altered or hidden.
+        handoff.warnings.append(f"handoff is not valid UTF-8 (first undecodable byte on line {bad_line}); "
+                                "those bytes were replaced and the text there may be altered or hidden. "
+                                "Save the file as UTF-8.")
 
     manifest = None
     manifest_rel: str | None = None
@@ -604,7 +651,8 @@ def run_preflight(project_root: str | Path, handoff_path: str | Path,
 
     findings: list[Finding] = []
     verifier = casecheck.CaseVerifier(root)  # one set of work bounds for the whole run (SIF-B18)
-    repo = _check_repository(report, root, handoff, manifest, findings, allow_external_git_metadata)
+    own_files = frozenset(p.replace("\\", "/") for p in (handoff_rel, manifest_rel) if p)
+    repo = _check_repository(report, root, handoff, manifest, findings, allow_external_git_metadata, own_files)
     suggester = _rename_suggester(root, repo, handoff_rel, manifest_rel)
     _check_references(root, handoff, handoff_rel, findings, verifier, suggester)
     if manifest:

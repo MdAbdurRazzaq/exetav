@@ -374,7 +374,9 @@ class NearbyFilesystemAccessFailures(_Base):
     def test_unreadable_manifest_is_an_input_error(self) -> None:
         write(self.repo, "manifest.json", json.dumps({"schema_version": 1}))
         self._handoff()
-        with failing_path_method("read_text", lambda p: p.name == "manifest.json"):
+        # SIF-DEV-010: the manifest is now read as bytes (to detect a byte-order mark or UTF-16). The injected
+        # failure is applied to both reading methods, so the test does not depend on which one the loader uses.
+        with failing_path_method("read_text", lambda p: p.name == "manifest.json"),                 failing_path_method("read_bytes", lambda p: p.name == "manifest.json"):
             report = preflight.run_preflight(self.repo, "handoff.md", "manifest.json")
         self.assertEqual(report.exit_code(), 2)
         self.assertTrue(any("cannot read manifest" in e for e in report.errors))

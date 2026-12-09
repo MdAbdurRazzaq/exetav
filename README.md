@@ -16,10 +16,13 @@ checks these behaviours for the cases it covers. It uses only the Python standar
 demonstration and the expected results, for Windows and Linux.
 
 **Release candidate (local, unpublished): this source tree is version `0.3.0rc1`.** The currently supported public release is still
-**0.2.0**, below. Nothing in this tree has been committed as a release, tagged, uploaded to a package index, or validated on
-hosted CI. The install instructions in this README install the public 0.2.0 from its release page. The candidate's changes
-are in `beta/RELEASE-NOTES-0.3.0.md` (a draft), how to inspect it is in `beta/INSTALLATION.md` section 9, and how it is
-built is in `beta/BUILD-PROCEDURE.md`.
+**0.2.0**, below. The candidate has not been tagged, released or uploaded to a package index, and its final identity is not
+approved. Before SIF-DEV-010, its runtime source was run on GitHub-hosted runners: all 11 configurations passed, across two
+runs at two commits (see "Tested and untested"; there is **no** single full-matrix run at one final commit). The SIF-DEV-010
+corrections below changed runtime source and have run locally only, so a new hosted matrix is required after the final
+identity and release candidate are approved. The install instructions in this README install the public 0.2.0 from its
+release page. The candidate's changes are in `beta/RELEASE-NOTES-0.3.0.md` (a draft), how to inspect it is in
+`beta/INSTALLATION.md` section 9, and how it is built is in `beta/BUILD-PROCEDURE.md`.
 
 **Status: Siftelo 0.2.0 is published as the [GitHub prerelease `v0.2.0`](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0)** (published 2026-12-01; not on PyPI) and is the
 **actively supported version**. The earlier release, **0.1.0** (early public beta), remains published and unchanged;
@@ -146,6 +149,24 @@ The handoff must be inside the approved project root (the `--project-root` folde
 When the working-tree status is inspected successfully, an untracked handoff that Git does not ignore makes the report
 say `Working tree dirty: yes` (`dirty: true` in JSON). A handoff that Git ignores does not.
 
+**Keeping the handoff out of the working-tree check.** A new handoff is an untracked file, so the first check of it
+reports the working tree as changed, which is an `unknown` finding: the check exits 3 unless a higher-priority result (a contradiction, exit 1, or an input error, exit 2) applies. Committing it is not the answer: a commit
+moves HEAD, so a `HEAD:` line written before the commit is then `stale`. To keep the handoff and manifest out of the check
+without committing them, list them in `.git/info/exclude`, Git's local ignore file that is never committed (you edit it;
+Siftelo never writes it), for example the two lines `handoff.md` and `manifest.json`. When nothing else has changed, the
+report then says `Working tree dirty: no`. Since SIF-DEV-010 the working-tree finding says so when the handoff or manifest
+is itself the untracked change. This works only for untracked files; a file Git already tracks is not affected.
+
+**Text encoding.** The handoff and the manifest are read as UTF-8. Exactly one optional leading UTF-8 byte-order mark is accepted
+(before SIF-DEV-010 it hid the first line of a handoff); two or more leading marks are refused with exit 2 and nothing is checked
+(SIF-DEV-010A). UTF-16 and UTF-32 text is refused with exit 2 (`... is not UTF-8 text`)
+and nothing is checked. Which encoding `>` and `Out-File` write depends on the PowerShell version and its settings (Windows
+PowerShell 5.1 documents UTF-16 LE as its default; the shell used for SIF-DEV-010 had a UTF-8 default, so that default was
+not reproduced, while `Out-File -Encoding Unicode` was tested and is refused). The creation command below writes UTF-8
+whatever the shell's defaults are, so prefer it to `siftelo template > handoff.md` in PowerShell. Other bytes that are not valid UTF-8 are replaced and
+named in an `unknown` finding with the first line that holds one; that finding makes the check exit 3 (review required) when no
+higher-priority contradiction (exit 1) or input error (exit 2) applies.
+
 The command accepts only the standard help options, `-h` and `--help`. Any other argument, such as `--format` or
 `--project-root`, is refused with exit 2.
 
@@ -231,6 +252,7 @@ identifiers in reports and test comments are kept as references.
 
 **0.3.0rc1 candidate (local, unpublished).** Evidence, in order of independence:
 
+- Windows 11, Python 3.13.3, Git 2.52.0 (agent-reported, produced in this workspace, SIF-DEV-010): 765 tests, 748 passed, 17 skipped, 0 failures (the SIF-DEV-005A baseline of 725 tests gave 708 passed, 17 skipped, 0 failures, reproduced here on a clean export before any change). The 40 new tests are in three files (`test_sif_dev010_*.py`); one existing test fixture (`test_unreadable_manifest_is_an_input_error`) was adjusted because the manifest loader now reads bytes. The 34-case differential against v0.2.0: 23 identical, 11 expected, 0 unexpected (unchanged). The 99 harness self-tests ran with the baseline export supplied: 2 skipped, 0 failures. The two records below are the earlier ones.
 - Windows 11, Python 3.13.3, Git 2.52.0 (agent-reported, produced in this workspace, after SIF-DEV-005A): 725 tests, 708
   passed, 17 skipped (POSIX-only file names and permission bits, and two case-sensitive-file-system tests), 0 failures.
   The extracted source distribution ran the same 725 tests (18 skipped: the CI-driver test needs `beta/proposed-ci`, which
@@ -241,15 +263,20 @@ identifiers in reports and test comments are kept as references.
   one test that needs a Git with the `worktree-prune` maintenance task), 0 failures. The 34-case differential: 27
   identical, 7 expected, 0 unexpected; the same 34 cases under simulated case-insensitive resolution: 23 identical,
   11 expected, 0 unexpected. This is **not** the independent Linux review below.
-- **GitHub-hosted run 47554566645 (SIF-DEV-004, the candidate at `94dd5dd`): 3 of 11 jobs passed (the Windows jobs),
-  8 failed** (3 Ubuntu jobs, 4 macOS jobs, the Git 2.32.0 job). The findings and their corrections are in `beta/CI-PLAN.md`
-  ("SIF-DEV-005") and have **not** been re-run on hosted runners. The hosted run is the latest hosted result; it is a failure, not a validation.
+- **GitHub-hosted results for the candidate (stated as accepted in the SIF-DEV-010 authorisation; this workspace did not query GitHub, so they are not independently re-verified here).**
+  Run `47554566645` at `94dd5dd` (historical failure, kept): 3 of 11 jobs passed, 8 failed. After the SIF-DEV-005 corrections,
+  run `47639155514` at `cb8878e`: 7 of 11 passed and the four macOS jobs failed at the driver's skip comparison. Run
+  `47647212496` at `bc2ef39` (the SIF-DEV-007 correction): all four active macOS jobs passed. The runtime source is
+  identical at `cb8878e` and `bc2ef39`. Together these show successful hosted coverage of all 11 configurations, **not** one
+  successful full-matrix run at one commit. Per-run detail and what it does and does not establish: `beta/CI-PLAN.md`.
 - Linux, Python 3.13.5, Git 2.47.3 (independent review of SIF-DEV-002B, not produced in this workspace): the 705-test
   predecessor of this candidate, 677 passed, 28 skipped, 0 failures. The 8 version-consistency tests added for
   `0.3.0rc1` have not run on Linux. The two skip sets (17 Windows, 28 Linux) do not overlap.
-- **Not run for the candidate after SIF-DEV-005:** any GitHub-hosted runner, **macOS (two hosted failures there are not
-  explained)**, Git 2.32.0 (the hosted build failed at the download), and every Git other than 2.52.0, 2.47.3 and 2.39.5.
-  Python 3.11 ran only in the local Linux container. A new hosted validation awaits the owner's approval.
+- **Not run:** any hosted runner for the SIF-DEV-010 corrections (they changed runtime source, so the hosted coverage above
+  applies to the runtime source of `bc2ef39`, not to this tree); a single full-matrix run at one final commit; an independent
+  review of the current suite; the cause of the two earlier macOS findings (L-31, L-32) was never established, and the
+  macOS jobs that now pass do not explain it; every operating system, Python and Git version outside the matrix. A final
+  hosted matrix is required after the final identity and release candidate are approved.
 
 The tables and bullets below were recorded for 0.2.0 and 0.1.0 and are kept as written.
 
@@ -320,6 +347,12 @@ The most important limits (full list in `beta/LIMITATIONS.md`):
 - Every `HEAD:`, `Commit:` and `SHA:` line is a claim about the **current** revision. Historical revisions have no
   syntax and are not read (`beta/QUICKSTART.md`, section 4.2).
 - Submodules are not inspected. Reports are heuristic and may miss unusual phrasing.
+- **A reference written as `file:line`.** In an Evidence section `src/a.py:42` is `rejected` (a colon in a path can name an
+  NTFS alternate data stream) and exits 1, although the handoff does not contradict anything. The rule is a security
+  boundary and is unchanged; since SIF-DEV-010 the suggestion says what to write instead. `src/a.py#L10` in backticks is
+  `stale` (a link's `#fragment` is removed, a backticked path's is not). A target that starts with letters and a colon and has
+  no slash before it (`a.py:42`, `C:\x`, `C:/x`) is read as a URL-like scheme and ignored without a finding. See
+  `beta/LIMITATIONS.md` L-35 and L-36.
 - **0.3.0 candidate (unreleased).** Changed file names are read exactly from Git's NUL-delimited status. A reference
   whose letter case differs from the file system's stored name is now `stale` (it used to verify on Windows and
   macOS), and one whose spelling cannot be established is `unknown`; a reference to a directory is still not
@@ -338,7 +371,7 @@ Standard `unittest`, using temporary synthetic Git repositories:
 python -m unittest discover -s tests
 ```
 
-The suite contains 725 tests (713 before SIF-DEV-005; 465 in 0.2.0). Tests that need one platform are skipped on the other. On the Windows 11 machine
+The suite contains 765 tests (725 at SIF-DEV-005A; 713 before SIF-DEV-005; 465 in 0.2.0). Tests that need one platform are skipped on the other. On the Windows 11 machine
 used for the candidate (agent-reported), the 5 POSIX permission-bit tests are skipped and the 4 tests that remove access
 with a Windows ACL run. The accepted v0.2.0 independent Linux validation (Linux, Python 3.13.5, Git 2.47.3, unprivileged
 account) ran the 5 POSIX permission-bit tests, and they passed; its 5 skips were Windows-only tests (see "Tested and

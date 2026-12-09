@@ -182,6 +182,30 @@ For an exact path or a value you will reuse, do not copy it from the Markdown. U
 (`--format json`), parse it, and read the decoded string values, for example `repository.root`, `project_root`
 and `findings[].message`.
 
+### 4.5 Using it on your own handoff: the first run, and what to do next
+
+The first check of a handoff you have just written often exits **3** for reasons that are not about your content (exit 1 for a contradiction and exit 2 for an input error take precedence over it):
+
+1. **The handoff is itself an untracked file.** The `working-tree` finding lists `??:handoff.md`, and (since SIF-DEV-010) says so. Do
+   not commit the handoff to clear it: a commit moves HEAD, so a `HEAD:` line written before the commit becomes `stale`. Instead
+   list the names in `.git/info/exclude`, Git's local, never-committed ignore file (you edit it; Siftelo never writes it). In
+   PowerShell, in the repository root: `Add-Content .git\info\exclude "handoff.md"` and the same for `manifest.json`. A file Git
+   already tracks is not affected by this.
+2. **No `Branch:` or `HEAD:` line.** Each missing line is an `unknown` finding with an example line to add.
+3. **A directory in Evidence.** `src/` or `tests` is `unknown` ("a directory; not inspected"); name a file instead.
+
+Then read the exit code (`README.md`): **0** nothing contradicted (not readiness), **1** fix the `stale` or `rejected` item named in
+the report and run again, **2** fix the input (the message names it), **3** a person reviews the `unknown` and `agent_reported` items.
+
+Things that look like contradictions but are about how a reference is written:
+
+- `src/parser.py:42` in Evidence is `rejected` ("colon in path"; exit 1). Write `src/parser.py`.
+- `src/parser.py#L10` in backticks is `stale`. A link `[x](src/parser.py#L10)` is fine (the fragment is removed); a backticked path is not.
+- A reference that differs from the file only in letter case is `stale` (`Utils.py` against `utils.py`).
+
+Text encoding: save the handoff and the manifest as UTF-8. Exactly one optional leading byte-order mark is accepted; two or more exit 2. UTF-16 (for example from `Out-File -Encoding Unicode`, or the
+default of `>` in a Windows PowerShell 5.1 configured that way) exits 2 with "is not UTF-8 text"; re-save the file as UTF-8. Bytes that are not valid UTF-8 give an `unknown` finding naming the first line; that is review required (exit 3) unless a contradiction (exit 1) or an input error (exit 2) takes precedence.
+
 ## 5. Clean up
 
 Delete the demonstration folders when you have finished:

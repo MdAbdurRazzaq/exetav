@@ -31,6 +31,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import textio
+
 MAX_MANIFEST_BYTES = 512 * 1024
 SUPPORTED_VERSION = 1
 
@@ -185,9 +187,15 @@ def load_manifest(path: Path) -> Manifest:
     if size > MAX_MANIFEST_BYTES:
         raise ManifestError(f"manifest exceeds {MAX_MANIFEST_BYTES} bytes")
     try:
-        text = path.read_text(encoding="utf-8")
-    except UnicodeDecodeError as exc:
-        raise ManifestError("manifest is not valid UTF-8") from exc
+        raw = path.read_bytes()
     except OSError as exc:
         raise ManifestError(f"cannot read manifest: {exc.strerror or exc}") from exc
+    if textio.looks_like_wide_text(raw):
+        raise ManifestError(textio.not_utf8_text_message("manifest"))
+    if textio.has_repeated_utf8_bom(raw):
+        raise ManifestError(textio.repeated_bom_message("manifest"))
+    try:
+        text = textio.strip_utf8_bom(raw).decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ManifestError("manifest is not valid UTF-8") from exc
     return parse_manifest_text(text)
