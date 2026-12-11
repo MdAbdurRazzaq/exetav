@@ -18,9 +18,9 @@ from unittest import mock
 
 from helpers import exclude_from_status, head_of, make_repo, temp_dir, write
 
-from siftelo import cli, gitinspect, preflight, report
-from siftelo.handoff import parse_handoff
-from siftelo.preflight import Finding, PreflightReport
+from exetav import cli, gitinspect, preflight, report
+from exetav.handoff import parse_handoff
+from exetav.preflight import Finding, PreflightReport
 
 
 # --------------------------------------------------------------------------

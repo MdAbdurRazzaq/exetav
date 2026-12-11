@@ -13,8 +13,8 @@ import unittest
 from pathlib import Path
 
 from helpers import exclude_from_status, head_of, make_repo, temp_dir
-from siftelo import preflight, report as report_module, textio
-from siftelo.manifest import ManifestError, load_manifest
+from exetav import preflight, report as report_module, textio
+from exetav.manifest import ManifestError, load_manifest
 
 BOM8 = b"\xef\xbb\xbf"
 

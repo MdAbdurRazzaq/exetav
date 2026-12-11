@@ -1,7 +1,7 @@
 """SIF-B15/B05: the synthetic deployment-evidence example and the statements its documentation makes.
 
 The example is built by `examples/deployment-evidence/build_example.py` and checked with the real CLI entry
-point. It uses a reserved `.invalid` domain, makes no network request and changes no Siftelo behaviour. What is
+point. It uses a reserved `.invalid` domain, makes no network request and changes no Exetav behaviour. What is
 tested here:
 
 * a matching hash with the claim still `agent_reported` gives exit 3 (not 0);
@@ -11,7 +11,7 @@ tested here:
 * a prose-only "live and healthy" handoff exits 0 and has no finding about the route (the documented boundary);
 * the builder refuses an existing target directory and writes only inside the target;
 * the documentation keeps its non-claims (file existence or hash does not establish truth or freshness, and
-  Siftelo does not verify deployment health, readiness, test success or security).
+  Exetav does not verify deployment health, readiness, test success or security).
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from pathlib import Path
 
 from helpers import head_of, temp_dir, write
 
-from siftelo import cli
+from exetav import cli
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILDER = ROOT / "examples" / "deployment-evidence" / "build_example.py"
@@ -174,7 +174,7 @@ class DeploymentEvidenceDocsTests(unittest.TestCase):
         for needle in (
             "does **not** mean the observation is true",
             "does **not** mean the observation is fresh",
-            "Siftelo does not verify deployment health, readiness, test success or security",
+            "Exetav does not verify deployment health, readiness, test success or security",
             "does not contact any server",
             "`agent_reported`",
             "exit code is **3**",
@@ -185,7 +185,7 @@ class DeploymentEvidenceDocsTests(unittest.TestCase):
 
     def test_example_page_does_not_claim_verification(self) -> None:
         text = self._text("beta/DEPLOYMENT-EVIDENCE-EXAMPLE.md").lower()
-        for forbidden in ("deployment is verified", "deployment is healthy.", "siftelo verifies deployment",
+        for forbidden in ("deployment is verified", "deployment is healthy.", "siftelo verifies deployment", "exetav verifies deployment",
                           "proves the deployment", "production is ready"):
             self.assertNotIn(forbidden, text)
 

@@ -1,16 +1,33 @@
-# Siftelo 0.2.0: installation
+# Exetav: installation (0.2.0 was published as Siftelo)
 
-> **Release-candidate note (SIF-DEV-003).** This source tree is the local, unpublished release candidate `0.3.0rc1`. The currently supported public release is **0.2.0** (GitHub prerelease `v0.2.0`). The instructions in sections 1 to 8 install the public 0.2.0 from its release page and stay correct until 0.3.0 is published. To inspect the local candidate, use section 9.
+> **Version note.** This document describes Exetav `0.3.0`. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. Sections 1 to 8 give the Exetav 0.3.0 install and verification steps and, where marked, the historical Siftelo 0.2.0 steps. Section 9 is for reviewers who were handed files directly.
+>
 
-Status: Siftelo 0.2.0 is published as the GitHub prerelease `v0.2.0` (published 2026-12-01). It is not on PyPI or any
-other package index. The v0.2.0 release page is the current status. Older pre-publication wording in this guide is
-historical.
+> **Naming (EXE-DEV-011).** The product is now **Exetav**. The published 0.2.0 was released as Siftelo, so the 0.2.0 file and command names (`siftelo-0.2.0-...`, `siftelo`, `python -m siftelo`) are kept where these instructions install or run that release. The Exetav candidate provides only `exetav` and `python -m exetav`: it has no `siftelo` command, module or import, so use `exetav` wherever you run the candidate. Moving between the two distributions is explained in `beta/MIGRATING-FROM-SIFTELO.md`.
 
-**Versions.** This guide installs 0.2.0 from the [`v0.2.0` release](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0) assets. The earlier release, 0.1.0, also remains
-published, with files named `siftelo-0.1.0-...` and its own `SHA256SUMS.txt`; do not mix the two sets of files or
-their checksums. The report `schema_version` tells you which you are running: 2 for 0.1.0, 3 for 0.2.0
-(`siftelo --format json`). A wheel you build yourself from this source tree is also named `siftelo-0.2.0-...` but is
-not the release wheel unless its SHA-256 matches the release `SHA256SUMS.txt` (see section 3).
+## Exetav 0.3.0: install (primary)
+
+1. Get `exetav-0.3.0-py3-none-any.whl` and `SHA256SUMS.txt` from the `v0.3.0` release on the project's
+   [GitHub releases page](https://github.com/MdAbdurRazzaq/siftelo/releases), into one new folder. If the release or the files are not
+   there, there is nothing to install yet. Use no copy from any other source. No package-index install is described here.
+2. Verify the wheel against `SHA256SUMS.txt` and install it into a new virtual environment offline
+   (`pip install --no-index --no-deps`). The exact Windows and Linux commands are in `README.md` ("Install"). **Do not install if the check fails.**
+3. Check: `exetav --version` prints `exetav 0.3.0`, and `python -m exetav --version` prints the same. The wheel provides only `exetav`
+   and `python -m exetav`; it provides no `siftelo` command or module, so it can sit beside an installed `siftelo` distribution
+   (see `beta/MIGRATING-FROM-SIFTELO.md`).
+4. Report `schema_version` is 3, as in Siftelo 0.2.0 (`exetav --format json`).
+
+A wheel you build yourself from the source tree is not the release wheel unless its SHA-256 equals the release
+`SHA256SUMS.txt`. A hash proves only that a file equals the checksum line you obtained with it. How the release files are built is
+in `beta/BUILD-PROCEDURE.md`.
+
+## Siftelo 0.2.0 (historical release; sections 1 to 8 below)
+
+Siftelo 0.2.0 was published as the GitHub prerelease `v0.2.0` (2026-12-01), under the old name, and is not on PyPI. Sections 1 to 8 below
+were written for it and keep its names (`siftelo-0.2.0-...`, `siftelo`): use them to install or inspect that release, or to compare.
+For Exetav 0.3.0 use the section above and substitute `exetav` and `0.3.0` in names. The earlier 0.1.0 release also remains published, with
+files named `siftelo-0.1.0-...` and its own `SHA256SUMS.txt`; do not mix file sets or checksums. The report `schema_version` is 2 for 0.1.0
+and 3 for 0.2.0 and 0.3.0.
 
 ## 1. Requirements
 
@@ -26,7 +43,7 @@ local Linux result is an independent review (465 tests discovered, 460 passed, 5
 the Windows 11 result is agent-reported from the development workspace (465 discovered, 460 passed, 5 POSIX-only
 skips). Earlier Linux results (TRC-014 and TRC-023C) and the 0.1.0 hosted runs were for earlier releases.
 
-Siftelo uses only the Python standard library. Nothing is downloaded at run time.
+Exetav uses only the Python standard library. Nothing is downloaded at run time.
 
 ## 2. Release wheel first (recommended)
 
@@ -81,8 +98,8 @@ the mismatch and stop.
 
 ### 2.3 Install into a new isolated environment, offline (only after the wheel check passed)
 
-A new virtual environment keeps Siftelo out of the system-wide Python. `--no-index` and `--no-deps` stop pip from
-contacting any index and from installing anything else, because Siftelo has no dependencies. Run this only after
+A new virtual environment keeps Exetav out of the system-wide Python. `--no-index` and `--no-deps` stop pip from
+contacting any index and from installing anything else, because Exetav has no dependencies. Run this only after
 section 2.2 printed `WHEEL OK` (Windows) or the wheel's `OK` line (Linux):
 
 ```powershell
@@ -121,7 +138,7 @@ A wheel you built yourself has no published checksum to compare. Keep it separat
 bytes depend on the source line endings, so a build from a CRLF checkout differs from the release wheel, which
 was built from an LF export (see `LIMITATIONS.md`, L-25).
 
-Building the wheel from the source tree writes `build/` and `src/siftelo.egg-info/` there. Build from a
+Building the wheel from the source tree writes `build/` and `src/exetav.egg-info/` there. Build from a
 copy if you need the tree left clean.
 
 Avoid `pip install .` on a machine without network access: it runs the build in an isolated environment
@@ -141,11 +158,11 @@ From the root of a copy of the source tree, in PowerShell:
 
 ```powershell
 $env:PYTHONPATH = "src"
-python -m siftelo --version
-python -m siftelo --project-root <path-to-repo> --handoff <handoff.md>
+python -m exetav --version
+python -m exetav --project-root <path-to-repo> --handoff <handoff.md>
 ```
 
-`--project-root` must contain its own `.git` directory or pointer file. Siftelo does not search upward.
+`--project-root` must contain its own `.git` directory or pointer file. Exetav does not search upward.
 
 ## 6. Verify the installed command
 
@@ -186,25 +203,24 @@ Or delete the virtual environment folder.
 | Symptom | What to do |
 |---|---|
 | A hash does not match `SHA256SUMS.txt` | **Do not install that file.** Download it again from the `v0.2.0` release page. If it still does not match, report it and stop. |
-| Exit 3, and the report says the project root has no `.git` of its own | The folder is not the root of a Git repository (Siftelo does not search upward). Point `--project-root` at the folder that holds `.git`. |
+| Exit 3, and the report says the project root has no `.git` of its own | The folder is not the root of a Git repository (Exetav does not search upward). Point `--project-root` at the folder that holds `.git`. |
 | Exit 2 | The handoff or manifest could not be processed (the report's `## Errors` section says why), or the command line was wrong (the usage message goes to stderr). |
 | The report shows Git-related items as `unknown` | Git could not be run or its output was refused. Confirm that `git --version` works in the same terminal. |
 | The Repository section shows `Working tree dirty: unknown (not inspected)` | The working tree was not inspected, so the tool makes no claim about it. The `Why not inspected:` line gives the reason. `unknown` never means clean. |
 | `pip` tries to reach the network | You used `pip install .` or `pip wheel` without `--no-build-isolation`. Use the commands in sections 2.3 or 3. |
 | Exit 3 on the demonstration builds | Expected: the handoffs list pending approvals and unverified claims. Exit 3 is not a failure. |
 
-## 9. Inspecting the local 0.3.0rc1 candidate (reviewers only)
+## 9. Inspecting release files you were handed directly (reviewers only)
 
-The candidate is not published, so there is no download page, no release `SHA256SUMS.txt` and no package-index name for it.
-This section is for a reviewer who was handed the candidate files directly. Do not give these files to end users.
+This section is for a reviewer who received Exetav files outside the release page. Do not give such files to end users.
 
-1. Put `siftelo-0.3.0rc1-py3-none-any.whl` and the `SHA256SUMS.txt` that came with it in one new folder. Obtain the expected
-   checksum from the person who built the candidate over a channel that is separate from the files themselves.
-2. Verify the wheel exactly as in section 2.2, using the candidate's file name. **Do not install if the check fails.**
-3. Install into a new virtual environment offline, as in section 2.3: `python -m pip install --no-index --no-deps <wheel>`.
-4. Check: `siftelo --version` must print `siftelo 0.3.0rc1`; `siftelo --help` exits 0. The report `schema_version` is still 3.
+1. Put `exetav-0.3.0-py3-none-any.whl` and the `SHA256SUMS.txt` that came with it in one new folder. Obtain the expected
+   checksum from the person who built the files over a channel that is separate from the files themselves.
+2. Verify the wheel as in the README ("Install"). **Do not install if the check fails.**
+3. Install into a new virtual environment offline: `python -m pip install --no-index --no-deps <wheel>`.
+4. Check: `exetav --version` must print `exetav 0.3.0`; `exetav --help` and `python -m exetav --version` exit 0. There is no `siftelo` command or module in the Exetav wheel.
 5. The checksum is specific to one build. A wheel built on another operating system or from another commit can differ and
    still be correct; see `beta/BUILD-PROCEDURE.md` for what is and is not reproducible.
 
-Installing from a package index (`pip install siftelo`) does not work today for any version. If a release is ever published
-there, this guide will be updated; until then any such command would not find the project.
+Installing from a package index (`pip install exetav` or `pip install siftelo`) is not described by this guide. This guide does not
+establish that any package-index project exists, and nothing here has reserved one.

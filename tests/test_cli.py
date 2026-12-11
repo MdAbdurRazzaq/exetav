@@ -11,7 +11,7 @@ from pathlib import Path
 
 from helpers import exclude_from_status, git, head_of, make_repo, temp_dir, write
 
-from siftelo import cli
+from exetav import cli
 
 
 class CliTests(unittest.TestCase):
@@ -53,7 +53,7 @@ class CliTests(unittest.TestCase):
         before = git(self.repo, "rev-parse", "HEAD")
         status_before = git(self.repo, "status", "--porcelain")
         code, out = self._run()
-        self.assertIn("# Siftelo Handoff Preflight", out)
+        self.assertIn("# Exetav Handoff Preflight", out)
         self.assertEqual(git(self.repo, "rev-parse", "HEAD"), before)
         self.assertEqual(git(self.repo, "status", "--porcelain"), status_before)
 

@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 
 import helpers  # noqa: F401  (puts src/ on sys.path)
-from siftelo.handoff import parse_handoff
+from exetav.handoff import parse_handoff
 
 
 def _blockers(text: str) -> list[int]:
@@ -173,7 +173,7 @@ class PreflightSurfacesTasks(unittest.TestCase):
     """End to end through run_preflight: unchecked items are unresolved, checked ones are surfaced."""
 
     def _run(self, text: str):
-        from siftelo.preflight import run_preflight
+        from exetav.preflight import run_preflight
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "handoff.md").write_text(text, encoding="utf-8")
             return run_preflight(tmp, "handoff.md")

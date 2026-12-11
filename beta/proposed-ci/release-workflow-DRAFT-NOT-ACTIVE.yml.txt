@@ -27,7 +27,7 @@
 #                                                  tag aef6c9b6..., this SHA is the commit it points to)
 #
 # PyPI side (owner, in the PyPI web UI; nothing here creates or reserves anything):
-#   pending publisher -> PyPI project name: siftelo | owner: MdAbdurRazzaq | repository: siftelo
+#   pending publisher -> PyPI project name: exetav | owner: MdAbdurRazzaq | repository: siftelo (until the repository rename is authorised)
 #                        workflow: release.yml    | environment: pypi
 #   TestPyPI is a separate account and a separate pending publisher with environment: testpypi.
 # A "pending" publisher does not reserve the name; it is invalidated if someone else registers the name first.
@@ -80,7 +80,7 @@ jobs:
           import os, pathlib, re, tomllib
           tag = os.environ["GITHUB_REF_NAME"]
           py = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
-          init = re.search(r'__version__ = "([^"]+)"', pathlib.Path("src/siftelo/__init__.py").read_text(encoding="utf-8")).group(1)
+          init = re.search(r'__version__ = "([^"]+)"', pathlib.Path("src/exetav/__init__.py").read_text(encoding="utf-8")).group(1)
           canonical = re.compile(r"^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*))*((a|b|rc)(0|[1-9][0-9]*))?$")
           assert canonical.match(py), f"version {py!r} is not canonical PEP 440 (a/b/rc pre-release or final)"
           assert tag == f"v{py}" and py == init, f"mismatch: tag={tag} pyproject={py} __init__={init}"
@@ -131,7 +131,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: testpypi
-      url: https://test.pypi.org/p/siftelo
+      url: https://test.pypi.org/p/exetav
     permissions:
       id-token: write                 # mandatory for Trusted Publishing; job level only
     steps:
@@ -162,7 +162,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: pypi                      # configure: required reviewer = owner; deployment tags rule `v*`
-      url: https://pypi.org/p/siftelo
+      url: https://pypi.org/p/exetav
     permissions:
       id-token: write                 # mandatory for Trusted Publishing; job level only
     steps:

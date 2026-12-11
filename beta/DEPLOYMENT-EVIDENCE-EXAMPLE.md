@@ -1,25 +1,25 @@
 # Recording a deployment observation: a synthetic example
 
 This page shows how to record something you saw **outside the repository**, such as a production route, and what
-Siftelo does and does not say about it. The example is built from made-up data. No network request is made, by the
-example or by Siftelo.
+Exetav does and does not say about it. The example is built from made-up data. No network request is made, by the
+example or by Exetav.
 
-## What Siftelo can and cannot say
+## What Exetav can and cannot say
 
-Siftelo compares a file on disk with a SHA-256 hash that you recorded. That is all it does with an observation.
+Exetav compares a file on disk with a SHA-256 hash that you recorded. That is all it does with an observation.
 
 - A matching hash means: **the file is the same bytes as when its hash was recorded.**
 - It does **not** mean the observation is true. The author could have written anything into the file.
 - It does **not** mean the observation is fresh. A file can be accurate on Monday and out of date on Tuesday, and its
   hash stays the same.
 - The existence of the file, or an intact hash, is not evidence that a deployment is healthy or ready, that tests
-  passed, or that anything is secure. Siftelo does not verify deployment health, readiness, test success or
+  passed, or that anything is secure. Exetav does not verify deployment health, readiness, test success or
   security, and it does not contact any server.
-- A claim recorded as `agent_reported` stays the author's claim. Siftelo never promotes it to verified. While a claim
+- A claim recorded as `agent_reported` stays the author's claim. Exetav never promotes it to verified. While a claim
   is still under review the exit code is **3** (review required), not 0.
 
 Exit 0 only says that none of the supported checks found a contradiction. It is not verified readiness. A handoff
-that merely says "the route is live and healthy" in prose produces no finding at all, because Siftelo does not parse
+that merely says "the route is live and healthy" in prose produces no finding at all, because Exetav does not parse
 that sentence, so exit 0 there says nothing about the route (see "Boundary" below).
 
 ## The scenario
@@ -68,7 +68,7 @@ hash and the same file hash.
 
 ```powershell
 python examples/deployment-evidence/build_example.py .\demo-deploy
-python -m siftelo --project-root .\demo-deploy\deployment-evidence --handoff handoff.md --manifest manifest.json
+python -m exetav --project-root .\demo-deploy\deployment-evidence --handoff handoff.md --manifest manifest.json
 ```
 
 Result: **exit 3**. The evidence line reads `SHA-256 matches manifest` (`verified_metadata`), and the claim is
@@ -78,11 +78,11 @@ Now edit the observation after its hash was recorded:
 
 ```powershell
 python examples/deployment-evidence/build_example.py .\demo-deploy-altered --alter
-python -m siftelo --project-root .\demo-deploy-altered\deployment-evidence --handoff handoff.md --manifest manifest.json
+python -m exetav --project-root .\demo-deploy-altered\deployment-evidence --handoff handoff.md --manifest manifest.json
 ```
 
 Result: **exit 1**. The evidence line is `stale` (`SHA-256 mismatch: recorded 1a2d3ecaaeab, actual ac37c0c3b890`),
-because the file no longer has the recorded bytes. Siftelo says the file changed. It does not say which version was
+because the file no longer has the recorded bytes. Exetav says the file changed. It does not say which version was
 right.
 
 ## What the two runs show, and what they do not
@@ -98,7 +98,7 @@ right.
 ## Boundary: exit 0 with prose only
 
 A handoff with matching `Branch:` and `HEAD:` lines and only the sentence "Deployed to production. The route is live
-and healthy." has no manifest and no evidence. Siftelo finds nothing to contradict and exits **0**. That result says
+and healthy." has no manifest and no evidence. Exetav finds nothing to contradict and exits **0**. That result says
 the supported metadata matched. It says nothing about the route, and the coverage notice in the report says that
 unrecognised narrative claims may remain undetected.
 

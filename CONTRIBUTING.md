@@ -1,7 +1,7 @@
-# Contributing to Siftelo
+# Contributing to Exetav
 
-Status: Siftelo 0.2.0 is published as a GitHub prerelease (`v0.2.0`), and 0.1.0 is the earlier published early beta.
-GitHub Issues are open for feedback on published versions. The source tree is the unpublished candidate `0.3.0rc1`; it is not a published version. Contributions follow the proposal-first rule below.
+This source tree is Exetav `0.3.0`. The earlier releases, Siftelo 0.2.0 (GitHub prerelease `v0.2.0`) and 0.1.0, were published under the old name and are historical.
+GitHub Issues are open for feedback; say which version you used. This file does not state which versions have a release page: check the project's GitHub releases page. Contributions follow the proposal-first rule below.
 
 ## Feedback and bug reports
 
@@ -17,7 +17,7 @@ open an issue that describes the proposal first. Wait for agreement on scope bef
 
 After agreement, or for a small fix, open a pull request. Before you open one:
 
-- Use Python 3.11 or newer. Siftelo uses only the standard library; do not add a runtime dependency without agreement.
+- Use Python 3.11 or newer. Exetav uses only the standard library; do not add a runtime dependency without agreement.
 - Run the test suite from the repository root:
 
   ```
@@ -30,7 +30,7 @@ After agreement, or for a small fix, open a pull request. Before you open one:
 
 ## Scope
 
-Siftelo is deliberately read-only. Changes that add network access, write to the repository or to other files, run
+Exetav is deliberately read-only. Changes that add network access, write to the repository or to other files, run
 commands taken from repository content, or add readiness or approval claims need agreement first.
 
 ## Licence of contributions

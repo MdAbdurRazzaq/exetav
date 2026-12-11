@@ -1,4 +1,4 @@
-"""SIF-B10: `siftelo template` (optional starter template). Synthetic repositories in temp directories only."""
+"""SIF-B10: `exetav template` (optional starter template). Synthetic repositories in temp directories only."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 
 from helpers import exclude_from_status, make_repo, temp_dir, write
-from siftelo import cli, preflight, report as report_module
-from siftelo import template as template_module
+from exetav import cli, preflight, report as report_module
+from exetav import template as template_module
 
 
 def _run_cli(argv: list[str]) -> tuple[int, str]:
@@ -110,7 +110,7 @@ class ExistingCommandCompatibility(unittest.TestCase):
         self.assertIn('"schema_version": 3', out)
         code, out = _run_cli(["--project-root", str(self.repo), "--handoff", "handoff.md"])
         self.assertEqual(code, 0)
-        self.assertIn("# Siftelo Handoff Preflight", out)
+        self.assertIn("# Exetav Handoff Preflight", out)
 
 
 class UnfilledTemplateBehaviour(unittest.TestCase):

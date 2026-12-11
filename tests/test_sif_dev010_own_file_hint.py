@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 from helpers import exclude_from_status, git, head_of, make_repo, temp_dir, write
-from siftelo import preflight
+from exetav import preflight
 
 HINT = "git/info/exclude"
 

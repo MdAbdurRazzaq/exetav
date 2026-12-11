@@ -8,9 +8,9 @@ from pathlib import Path
 
 from helpers import temp_dir, write
 
-from siftelo.handoff import parse_handoff
-from siftelo.manifest import ManifestError, parse_manifest_text
-from siftelo.paths import PathSafetyError, resolve_within
+from exetav.handoff import parse_handoff
+from exetav.manifest import ManifestError, parse_manifest_text
+from exetav.paths import PathSafetyError, resolve_within
 
 
 class PathSafetyUnits(unittest.TestCase):

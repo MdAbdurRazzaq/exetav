@@ -1,7 +1,7 @@
 """SIF-DEV-002A R05: references to directories keep their v0.2.0 outcome, `unknown`.
 
 SIF-DEV-002 changed a wrong-case directory reference (`Docs/` for the directory `docs`) from `unknown`
-("a directory; not inspected") to `stale`. That was not requested, and Siftelo does not inspect directories, so
+("a directory; not inspected") to `stale`. That was not requested, and Exetav does not inspect directories, so
 the spelling of a directory-only reference is not a claim it checks. The reviewer asked to restore `unknown`.
 
 Contract under test
@@ -25,7 +25,7 @@ from pathlib import Path
 from unittest import mock
 
 from helpers import exclude_from_status, head_of, make_repo, temp_dir, write
-from siftelo import casecheck, preflight
+from exetav import casecheck, preflight
 
 FILES = {
     "docs/log.txt": "log\n",

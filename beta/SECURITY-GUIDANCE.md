@@ -1,16 +1,16 @@
-# Siftelo 0.2.0: security guidance
+# Exetav: security guidance (written for 0.2.0, published as Siftelo)
 
-> **Release-candidate note (SIF-DEV-003).** This source tree is the local, unpublished release candidate `0.3.0rc1`. The currently supported public release is **0.2.0** (GitHub prerelease `v0.2.0`). The candidate adds one Git status option (`-z`) to the allowlisted status command and no other command. The guidance below applies to it unchanged.
+> **Version note.** This document describes Exetav `0.3.0`. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. Exetav 0.3.0 adds one Git status option (`-z`) to the allowlisted status command and no other command. The guidance below applies to it unchanged.
 
 ## 1. Read this first
 
-Siftelo is **not a sandbox**. It reads a repository's configuration and metadata, and it runs a small fixed set
+Exetav is **not a sandbox**. It reads a repository's configuration and metadata, and it runs a small fixed set
 of read-only Git commands. Its design reduces specific risks, listed in section 4. It does not make an arbitrary
 untrusted repository safe to open.
 
-Do not treat a Siftelo result as a security decision, as an approval, or as evidence that a repository is safe.
+Do not treat an Exetav result as a security decision, as an approval, or as evidence that a repository is safe.
 
-## 2. What Siftelo does to a repository
+## 2. What Exetav does to a repository
 
 - Runs only these Git commands, with `shell=False`, a fixed argument list, a 10-second timeout, a 256 KiB output
   cap and a neutralised environment: `rev-parse` (four forms), `symbolic-ref`, `config --local --null --list`,
@@ -31,13 +31,13 @@ Do not treat a Siftelo result as a security decision, as an approval, or as evid
 - Reads the handoff and the manifest as UTF-8 text only. UTF-16 and UTF-32 input, and input that starts with more than one UTF-8 byte-order mark, is refused (exit 2) and not interpreted.
 - Writes nothing. Output goes to standard output only.
 
-## 3. Guidance for people who run Siftelo
+## 3. Guidance for people who run Exetav
 
-1. **Clone before you check.** If the repository is not yours, clone it into a new folder and point Siftelo at the
+1. **Clone before you check.** If the repository is not yours, clone it into a new folder and point Exetav at the
    clone. Delete the clone afterwards.
 2. **Keep the default boundary.** Do not pass `--allow-external-git-metadata` unless you created the linked
    worktree or separate Git directory yourself and you trust it.
-3. **Run as a normal user.** Do not run Siftelo as an administrator, and do not run it with privileges you would
+3. **Run as a normal user.** Do not run Exetav as an administrator, and do not run it with privileges you would
    not give an unknown script.
 4. **Treat the report as data.** Handoff text and file names come from whoever wrote the handoff and the
    repository. Read a report before you paste it into a terminal, a chat or a ticket.
@@ -75,7 +75,7 @@ security problem anywhere.
 Private beta testers: use the private channel that the owner agrees with you separately.
 
 Do not send private repositories, real handoffs, reports that contain paths or names, or any secret. Use a minimal
-synthetic reproduction, and state the Siftelo version, the install route, the operating system, and the Python and
+synthetic reproduction, and state the Exetav version, the install route, the operating system, and the Python and
 Git versions.
 
 The owner sets acknowledgement times, severity decisions and disclosure timing.

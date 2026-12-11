@@ -1,4 +1,4 @@
-# Siftelo 0.2.0: owner checklist before publication
+# Exetav: owner checklist before publication (written for 0.2.0, published as Siftelo)
 
 > **Post-publication update.** Siftelo 0.2.0 was published as the GitHub prerelease `v0.2.0` on 2026-12-01, after the
 > owner decisions recorded in the GitHub release description: the name was retained after preliminary screening (not a
@@ -13,7 +13,7 @@ done only when the owner has verified it or approved it in writing.
 
 | # | Item | Status | What is known now | What the owner must do |
 |---|---|---|---|---|
-| 1 | Trademark and name clearance (`LIMITATIONS.md` L-02) | **Pending** | Preliminary GitHub, PyPI and npm checks found no obvious conflict. A basic EUIPO word search was not a clearance. | Obtain a clearance review of the name `siftelo` for the intended jurisdictions, and record the result. |
+| 1 | Trademark and name clearance (`LIMITATIONS.md` L-02, historical record for the name Siftelo; current Exetav status in L-38) | **Pending** | Preliminary GitHub, PyPI and npm checks found no obvious conflict. A basic EUIPO word search was not a clearance. | Obtain a clearance review of the name (this row was written for `siftelo`; for `exetav`, preliminary screening is documented separately and no definitive legal clearance exists) for the intended jurisdictions, and record the result. |
 | 2 | Private vulnerability reporting (L-14, `SECURITY.md`) | **Pending** | The GitHub reporting endpoint was not verified; an earlier check returned 404. | Enable private vulnerability reporting on the repository, submit a test report, and confirm it arrives privately. |
 | 3 | Review of pinned GitHub Actions (L-21, `.github/workflows/ci-manual-validation.yml`) | **Pending** | Actions are pinned to full commit SHAs (checkout v7.0.1, setup-python v7.1.0). Their bundled code was inspected statically, not built or run. | Review the pinned action code at those commits, and approve or change the pins. |
 | 4 | Authorised hosted CI validation | **Pending** | The manual workflow has not been run for the 0.2.0 candidate. The 0.1.0 hosted runs are historical. | Authorise a manual run of the workflow for this candidate. Record the run ID and the six job results. |
@@ -27,7 +27,7 @@ done only when the owner has verified it or approved it in writing.
 - Version naming (L-22) is an open owner decision: the candidate uses the plain number `0.2.0`, with no pre-release
   suffix.
 
-## 0.3.0rc1 candidate: decisions still open (SIF-DEV-003)
+## Exetav 0.3.0 release candidate: decisions still open (opened as SIF-DEV-003, updated in EXE-DEV-012)
 
 Nothing below has been done. Each item needs an explicit owner approval.
 
@@ -39,6 +39,6 @@ Nothing below has been done. Each item needs an explicit owner approval.
    full-matrix run at the final commit is still required after the final identity is approved.
 3. Decide the line-ending policy (`.gitattributes`, `beta/BUILD-PROCEDURE.md` section 6).
 4. Decide whether to publish 0.3.0 only as a GitHub release, or also to a package index. A package-index release needs: a name and
-   trademark decision, accounts with two-factor authentication, review of three new actions, two GitHub environments, pending
-   publishers, and a TestPyPI rehearsal with `0.3.0rc1` before any production upload (plan in the SIF-DEV-003 evidence).
+   trademark decision (preliminary Exetav screening is documented separately and no definitive legal clearance exists; see `LIMITATIONS.md` L-38), accounts with two-factor authentication, review of three new actions, two GitHub environments, pending
+   publishers, and a TestPyPI rehearsal with a pre-release version before any production upload (plan in the SIF-DEV-003 evidence).
 5. Approve the Handoff Lab fourth scenario and any website text separately.

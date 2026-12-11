@@ -1,4 +1,4 @@
-"""SIF-B18 unit tests for `siftelo.casecheck` with an injected, platform-independent file-system view.
+"""SIF-B18 unit tests for `exetav.casecheck` with an injected, platform-independent file-system view.
 
 No real file is touched: a fake file system implements the three operations `casecheck` is allowed to use
 (`entries`, `same_object`; `exists` remains on the double only to model aliases) and can behave as a case-sensitive file system, a case-insensitive one,
@@ -22,9 +22,9 @@ import unicodedata
 import unittest
 from pathlib import Path
 
-from helpers import temp_dir  # noqa: F401  (puts ../src on sys.path before siftelo is imported)
-from siftelo import casecheck
-from siftelo.casecheck import EXACT, MISMATCH, UNCERTAIN, UNREADABLE, CaseVerifier
+from helpers import temp_dir  # noqa: F401  (puts ../src on sys.path before exetav is imported)
+from exetav import casecheck
+from exetav.casecheck import EXACT, MISMATCH, UNCERTAIN, UNREADABLE, CaseVerifier
 
 
 class FakeFS:
@@ -89,7 +89,7 @@ class FakeFS:
 
 
 def verifier(fs: FakeFS, **limits) -> CaseVerifier:
-    v = CaseVerifier(Path(os.path.realpath(os.getcwd())) / "siftelo-fake-root", filesystem=fs, **limits)
+    v = CaseVerifier(Path(os.path.realpath(os.getcwd())) / "exetav-fake-root", filesystem=fs, **limits)
     fs.root = v.root
     return v
 

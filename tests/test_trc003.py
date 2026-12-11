@@ -19,7 +19,7 @@ from unittest import mock
 
 from helpers import add_linked_worktree_metadata, exclude_from_status, git, head_of, make_repo, temp_dir, write
 
-from siftelo import cli, gitinspect, preflight
+from exetav import cli, gitinspect, preflight
 
 
 def _script(path: Path, body: str) -> Path:

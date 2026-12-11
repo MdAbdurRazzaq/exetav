@@ -1,13 +1,13 @@
-# Siftelo 0.2.0: privacy statement
+# Exetav: privacy statement (written for 0.2.0, published as Siftelo)
 
-> **Release-candidate note (SIF-DEV-003).** This source tree is the local, unpublished release candidate `0.3.0rc1`. The currently supported public release is **0.2.0** (GitHub prerelease `v0.2.0`). The candidate changes nothing in data handling: it makes no network request, writes no file, stores nothing and adds no telemetry. Its reports can additionally show a staged-rename candidate path as advisory text, and show changed file names exactly as Git reports them (both are paths from the same repository the report already describes).
+> **Version note.** This document describes Exetav `0.3.0`. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. Exetav 0.3.0 changes nothing in data handling: it makes no network request, writes no file, stores nothing and adds no telemetry. Its reports can additionally show a staged-rename candidate path as advisory text, and show changed file names exactly as Git reports them (both are paths from the same repository the report already describes).
 
-This statement describes what the Siftelo software does with data. It describes the code in this release, as tested on Windows 11 with Python 3.13.3 and Git 2.52.0. It is not a legal privacy notice for any
+This statement describes what the Exetav software does with data. It describes the code in this release, as tested on Windows 11 with Python 3.13.3 and Git 2.52.0. It is not a legal privacy notice for any
 service, and no service operated by the project exists.
 
 ## 1. Summary
 
-- Siftelo runs on your machine. It has **no network code**, **no telemetry**, and **no account**.
+- Exetav runs on your machine. It has **no network code**, **no telemetry**, and **no account**.
 - It **writes nothing**. Its report goes to standard output. You decide whether to save, redirect or share it.
 - It **reads** only the files you point it at: the handoff, the optional manifest, files named inside the
   project root, and the Git metadata of that repository (configuration, HEAD, branch, and working-tree status).
@@ -23,16 +23,16 @@ service, and no service operated by the project exists.
 | files named by the handoff or manifest | existence, and SHA-256 when a hash is recorded | in memory, for the run |
 | Git metadata in the repository | `config --local`, `HEAD`, branch name, and `status` (changed and untracked file names, capped at 200) | in memory, for the run |
 
-Siftelo reads only inside `--project-root`, unless you pass `--allow-external-git-metadata`, which allows Git
+Exetav reads only inside `--project-root`, unless you pass `--allow-external-git-metadata`, which allows Git
 metadata outside the root to be read. Use that option only for metadata you control.
 
 ## 3. What the software writes
 
 - **Standard output:** the report, in Markdown (default) or JSON. Nothing else is printed by a successful run.
 - **Standard error:** usage messages from the argument parser, if the command line is wrong.
-- **Files:** none from a run. Siftelo creates no report, output, or temporary file, and it does not change the
+- **Files:** none from a run. Exetav creates no report, output, or temporary file, and it does not change the
   repository, the handoff or the manifest. Python may write its own bytecode cache (`__pycache__`) the first
-  time the package is imported from a source tree; that is Python's behaviour, not a Siftelo output.
+  time the package is imported from a source tree; that is Python's behaviour, not an Exetav output.
 - **Network:** none.
 
 Redirecting output with `>` is your own action; the software does not do it.
@@ -68,7 +68,7 @@ A redaction option is not in this release (see LIMITATIONS, L-13).
 
 - Feedback about the software does not need repository content. Describe the problem with a synthetic example,
   or with a redacted report. See `FEEDBACK.md`.
-- Feedback reaches the project only if you post it yourself, for example as a GitHub issue. Nothing in Siftelo
+- Feedback reaches the project only if you post it yourself, for example as a GitHub issue. Nothing in Exetav
   sends anything to any service.
 
 ## 7. Personal data in the project documents

@@ -96,9 +96,15 @@ FILES = {"README.md": "r\n", "docs/plan.md": "plan line 1\nplan line 2\nplan lin
          "docs/Sub/Deep.txt": "d\n", "reports/run.txt": "ok\n"}
 
 
+def package_of(src: Path) -> str:
+    return "exetav" if (Path(src) / "exetav").is_dir() else "siftelo"
+
+
 def run_source(src: Path, prelude: str, repo: Path, handoff: str, fmt: str, manifest: str | None = None) -> Run:
+    pkg = package_of(src)
+    prelude = prelude.replace("from siftelo", f"from {pkg}")
     code = (f"import sys\nsys.path.insert(0, {str(src)!r})\n{prelude}\n"
-            "from siftelo.cli import main\nsys.exit(main(sys.argv[1:]))\n")
+            f"from {pkg}.cli import main\nsys.exit(main(sys.argv[1:]))\n")
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8")
     argv = ["--project-root", str(repo), "--handoff", handoff, "--format", fmt] + (["--manifest", manifest] if manifest else [])
     p = subprocess.run([sys.executable, "-c", code, *argv], capture_output=True, text=True, env=env, encoding="utf-8")
@@ -195,7 +201,7 @@ class _Fixtures(unittest.TestCase):
     def _next_steps() -> dict:
         sys.path.insert(0, str(NEW_SRC))
         try:
-            from siftelo.report import _NEXT_STEPS_BY_STATUS
+            from exetav.report import _NEXT_STEPS_BY_STATUS
             return dict(_NEXT_STEPS_BY_STATUS)
         finally:
             sys.path.remove(str(NEW_SRC))
@@ -427,7 +433,7 @@ class CompareCase(_Fixtures):
         self.assertViolation(self.verdict(with_run(self.b02, ("new", "markdown"), stdout=md), "B02"), "summary row")
 
     def test_b02_markdown_only_change_with_identical_json(self) -> None:
-        md = self.b02[("new", "markdown")].stdout.replace("# Siftelo Handoff Preflight", "# Siftelo Preflight")
+        md = self.b02[("new", "markdown")].stdout.replace("# Exetav Handoff Preflight", "# Exetav Preflight")
         runs = dict(self.b02)
         runs[("new", "json")] = self.b02[("base", "json")]
         runs[("new", "markdown")] = Run(self.b02[("base", "markdown")].code, md, "")
@@ -695,7 +701,7 @@ class MutatedSources(unittest.TestCase):
         shutil.copytree(NEW_SRC.parent / "src", dest / "src", ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copytree(NEW_SRC.parent / "examples", dest / "examples", ignore=shutil.ignore_patterns("__pycache__"))
         for rel, old, new in replacements:
-            path = dest / "src" / "siftelo" / rel
+            path = dest / "src" / "exetav" / rel
             text = path.read_bytes().decode("utf-8")
             crlf = "\r\n" in text
             text = text.replace("\r\n", "\n")

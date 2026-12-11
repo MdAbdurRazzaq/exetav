@@ -4,7 +4,7 @@ usage: python differential.py <baseline_src_dir> <new_src_dir> <scratch_dir (mus
                               [--only case1,case2] [--prefix NAME] [--case-overlay]
 
 For every case a synthetic repository is built once, then BOTH versions are run on that same directory with
-`python -m siftelo`, in JSON and in Markdown (four processes per case). Nothing is mocked. The comparison rules
+`python -m <package>` (`siftelo` for the baseline, `exetav` for the candidate), in JSON and in Markdown (four processes per case). Nothing is mocked. The comparison rules
 live in `differential_lib.py` (see its docstring); this file builds the corpus and reports.
 
 A case is IDENTICAL (all four stdout, stderr and exit codes are byte-identical), or it declares which of the
@@ -386,17 +386,23 @@ def _(n):
 
 # ----------------------------------------------------------------------------------------------------- runner
 
+def package_of(src):
+    """The importable package of a source tree: the baseline (v0.2.0 and a4b71ec) uses `siftelo`, the Exetav candidate `exetav`."""
+    return "exetav" if (Path(src) / "exetav").is_dir() else "siftelo"
+
+
 def run(src, repo, handoff, manifest, fmt):
+    pkg = package_of(src)
     args = ["--project-root", str(repo), "--handoff", handoff, "--format", fmt]
     if manifest:
         args += ["--manifest", manifest]
     if OVERLAY and not REAL_INSENSITIVE:
-        # Same as `python -m siftelo`, after installing the overlay (runpy does what -m does).
+        # Same as `python -m <package>`, after installing the overlay (runpy does what -m does).
         launcher = ("import runpy, sys; sys.path.insert(0, %r); import case_overlay; case_overlay.install(); "
-                    "runpy.run_module('siftelo', run_name='__main__', alter_sys=True)" % str(HERE))
+                    "runpy.run_module(%r, run_name='__main__', alter_sys=True)" % (str(HERE), pkg))
         cmd = [sys.executable, "-c", launcher, *args]
     else:
-        cmd = [sys.executable, "-m", "siftelo", *args]
+        cmd = [sys.executable, "-m", pkg, *args]
     env = dict(os.environ, PYTHONPATH=str(src), PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8")
     p = subprocess.run(cmd, capture_output=True, text=True, env=env, encoding="utf-8", errors="surrogateescape")
     return Run(p.returncode, p.stdout, p.stderr)
@@ -405,7 +411,7 @@ def run(src, repo, handoff, manifest, fmt):
 def load_next_steps():
     sys.path.insert(0, str(new_src))
     try:
-        from siftelo.report import _NEXT_STEPS_BY_STATUS
+        from exetav.report import _NEXT_STEPS_BY_STATUS
         return dict(_NEXT_STEPS_BY_STATUS)
     finally:
         sys.path.remove(str(new_src))

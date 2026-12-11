@@ -20,9 +20,9 @@ import unicodedata
 import unittest
 from pathlib import Path
 
-from helpers import temp_dir  # noqa: F401  (puts ../src on sys.path before siftelo is imported)
-from siftelo import casecheck
-from siftelo.casecheck import EXACT, MISMATCH, UNCERTAIN, UNREADABLE
+from helpers import temp_dir  # noqa: F401  (puts ../src on sys.path before exetav is imported)
+from exetav import casecheck
+from exetav.casecheck import EXACT, MISMATCH, UNCERTAIN, UNREADABLE
 from test_sif_b18_casecheck_units import FakeFS, verifier
 
 COMPOSED = "café.txt"

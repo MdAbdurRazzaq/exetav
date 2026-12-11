@@ -19,12 +19,12 @@ Test groups
 
 Corrections to the first draft (see the TRC-022A report, section 4):
     * The linked-worktree fixture is hermetic. Git for Windows ships `core.autocrlf=true` in
-      its system config, so a plain `git worktree add` writes CRLF. Siftelo runs Git with the
+      its system config, so a plain `git worktree add` writes CRLF. Exetav runs Git with the
       system and global config disabled, so on a fresh checkout it sees that file as modified,
       while plain `git status` reports clean. The draft's "approved worktree is clean" case
       still passed, but only because the fixture's own plain `git status` refreshes the index
       as a side effect; remove that call and the case reports dirty. The worktree is now
-      created with `core.autocrlf=false`, and cleanliness is checked under Siftelo's own
+      created with `core.autocrlf=false`, and cleanliness is checked under Exetav's own
       isolated Git environment, so the result no longer depends on that side effect.
     * "status was never run" is observed at `run_bounded`, the single Git chokepoint, not by
       wrapping `_run_git` and reading `call.args[1]`.
@@ -48,15 +48,15 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-# `helpers` also puts ../src on sys.path, so it must be imported before `siftelo`.
+# `helpers` also puts ../src on sys.path, so it must be imported before `exetav`.
 from helpers import exclude_from_status, git, head_of, make_repo, temp_dir, write
-from siftelo import cli, gitinspect, manifest, preflight
-from siftelo import report as report_module
-from siftelo.report import to_json, to_markdown
+from exetav import cli, gitinspect, manifest, preflight
+from exetav import report as report_module
+from exetav.report import to_json, to_markdown
 
 
-def _siftelo_view_status(root: Path) -> str:
-    """`git status` as Siftelo sees it: no system or global config, no inherited GIT_* variables."""
+def _exetav_view_status(root: Path) -> str:
+    """`git status` as Exetav sees it: no system or global config, no inherited GIT_* variables."""
     env = gitinspect.safe_environment(ceiling=os.path.realpath(root.parent))
     proc = subprocess.run(["git", "status", "--porcelain=v1", "--untracked-files=all"], cwd=str(root),
                           env=env, capture_output=True, text=True, check=True, shell=False)
@@ -86,8 +86,8 @@ class _Base(unittest.TestCase):
         # core.autocrlf=false: see the module docstring. Without it the fixture is not clean on Windows.
         git(self.repo, "-c", "core.autocrlf=false", "worktree", "add", "-q", "-b", branch, str(wt))
         self._handoff(wt, branch)
-        self.assertEqual(_siftelo_view_status(wt), "",
-                         "fixture error: the worktree must be clean under Siftelo's isolated Git view")
+        self.assertEqual(_exetav_view_status(wt), "",
+                         "fixture error: the worktree must be clean under Exetav's isolated Git view")
         return wt
 
     def _plain_root(self, name: str, **files: str) -> Path:
@@ -183,13 +183,13 @@ class DirtyContract(_Base):
 
     def test_approved_worktree_clean_then_dirty(self) -> None:
         wt = self._worktree()
-        head, status = head_of(wt), _siftelo_view_status(wt)
+        head, status = head_of(wt), _exetav_view_status(wt)
         self._check(wt, inspected=True, dirty=False, expected_exit=0, approve=True)
-        self.assertEqual((head_of(wt), _siftelo_view_status(wt)), (head, status))
+        self.assertEqual((head_of(wt), _exetav_view_status(wt)), (head, status))
         write(wt, "docs/a.md", "changed\n")
-        status = _siftelo_view_status(wt)
+        status = _exetav_view_status(wt)
         self._check(wt, inspected=True, dirty=True, expected_exit=3, approve=True)
-        self.assertEqual((head_of(wt), _siftelo_view_status(wt)), (head, status))
+        self.assertEqual((head_of(wt), _exetav_view_status(wt)), (head, status))
 
     # --- not inspected: RED on v0.1.0 (dirty is false, Markdown says "no") -------------------
     def test_linked_worktree_denied_is_unknown_and_status_never_runs(self) -> None:

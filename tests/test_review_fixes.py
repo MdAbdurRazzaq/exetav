@@ -18,10 +18,10 @@ from unittest import mock
 
 from helpers import can_symlink, exclude_from_status, git, head_of, make_repo, temp_dir, write
 
-from siftelo import cli, gitinspect, preflight
-from siftelo.manifest import ManifestError, parse_manifest_text
-from siftelo.paths import PathSafetyError, resolve_within
-from siftelo.report import to_dict
+from exetav import cli, gitinspect, preflight
+from exetav.manifest import ManifestError, parse_manifest_text
+from exetav.paths import PathSafetyError, resolve_within
+from exetav.report import to_dict
 
 
 def _helper_script(path: Path, body: str) -> Path:
@@ -367,7 +367,7 @@ class ReadinessSemantics(unittest.TestCase):
         self.assertEqual(report.exit_code(), 3)
 
     def test_markdown_states_it_is_not_verified_readiness(self) -> None:
-        from siftelo.report import to_markdown
+        from exetav.report import to_markdown
         self._handoff()
         text = to_markdown(preflight.run_preflight(self.repo, "handoff.md"))
         self.assertIn("not verified readiness", text.lower())

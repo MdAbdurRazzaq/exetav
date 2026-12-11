@@ -10,7 +10,7 @@ import json
 import unittest
 
 from helpers import (exclude_from_status, head_of, make_repo, temp_dir, write)
-from siftelo import preflight, report as report_module
+from exetav import preflight, report as report_module
 
 
 class _Base(unittest.TestCase):

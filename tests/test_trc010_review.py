@@ -12,9 +12,9 @@ import unittest
 from unittest import mock
 
 import helpers  # noqa: F401  (puts src/ on sys.path)
-from siftelo import gitinspect, report
-from siftelo.handoff import parse_handoff
-from siftelo.preflight import Finding, PreflightReport
+from exetav import gitinspect, report
+from exetav.handoff import parse_handoff
+from exetav.preflight import Finding, PreflightReport
 
 
 def _synthetic(findings: list[Finding]) -> PreflightReport:

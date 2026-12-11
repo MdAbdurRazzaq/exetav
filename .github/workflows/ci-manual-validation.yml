@@ -128,7 +128,7 @@ jobs:
 
       - name: Run the CI driver (tests, packaging, offline install, CLI demonstrations, differential)
         id: driver
-        run: python beta/proposed-ci/ci_check.py --artifacts "$RUNNER_TEMP/siftelo-artifacts" --baseline-src "$RUNNER_TEMP/baseline/src"
+        run: python beta/proposed-ci/ci_check.py --artifacts "$RUNNER_TEMP/exetav-artifacts" --baseline-src "$RUNNER_TEMP/baseline/src"
 
       # SIF-DEV-005 R12. Runs even after a failure, is told the driver step's outcome, and reports the partial evidence
       # that exists. After a driver failure it exits 0 (the driver step keeps the job red and its error stays the
@@ -137,7 +137,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           DRIVER_OUTCOME: ${{ steps.driver.outcome }}
-        run: python beta/proposed-ci/record_evidence.py --artifacts "$RUNNER_TEMP/siftelo-artifacts" --driver-outcome "$DRIVER_OUTCOME"
+        run: python beta/proposed-ci/record_evidence.py --artifacts "$RUNNER_TEMP/exetav-artifacts" --driver-outcome "$DRIVER_OUTCOME"
 
   validate-macos:
     if: ${{ inputs.include_macos || inputs.macos_only }}
@@ -199,7 +199,7 @@ jobs:
       # SIF-DEV-005A (R13, R14). Bounded macOS diagnostic, BEFORE the driver. It prints measurements about the two open
       # macOS findings (R09: how many index entries Git holds for two Unicode spellings; R10: whether the candidate and
       # the v0.2.0 baseline refuse to run `git status` with a genuine per-worktree config), uses only synthetic data in
-      # temporary directories and has no network access. Exit 0 conclusive, 1 a finding about Siftelo, 2 inconclusive
+      # temporary directories and has no network access. Exit 0 conclusive, 1 a finding about Exetav, 2 inconclusive
       # (a measurement could not be made). A non-zero exit keeps this job red; the driver below still runs.
       - name: macOS diagnostic (R09 Unicode names, R10 worktree boundary; synthetic data only)
         id: diagnostic
@@ -225,7 +225,7 @@ jobs:
       - name: Run the CI driver (tests, packaging, offline install, CLI demonstrations, differential)
         id: driver
         if: ${{ !cancelled() && steps.backend.outcome == 'success' && steps.baseline.outcome == 'success' }}
-        run: python beta/proposed-ci/ci_check.py --artifacts "$RUNNER_TEMP/siftelo-artifacts" --baseline-src "$RUNNER_TEMP/baseline/src"
+        run: python beta/proposed-ci/ci_check.py --artifacts "$RUNNER_TEMP/exetav-artifacts" --baseline-src "$RUNNER_TEMP/baseline/src"
 
       # SIF-DEV-005 R12. Runs even after a failure, is told the driver step's outcome, and reports the partial evidence
       # that exists. After a driver failure it exits 0 (the driver step keeps the job red and its error stays the
@@ -234,7 +234,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           DRIVER_OUTCOME: ${{ steps.driver.outcome }}
-        run: python beta/proposed-ci/record_evidence.py --artifacts "$RUNNER_TEMP/siftelo-artifacts" --driver-outcome "$DRIVER_OUTCOME"
+        run: python beta/proposed-ci/record_evidence.py --artifacts "$RUNNER_TEMP/exetav-artifacts" --driver-outcome "$DRIVER_OUTCOME"
 
   validate-git-floor:
     if: ${{ inputs.include_git_floor && !inputs.macos_only }}
@@ -270,7 +270,7 @@ jobs:
       # The tarball is the official release from kernel.org; its SHA-256 is the value in the kernel.org sha256sums.asc list
       # for git-2.32.0.tar.xz (the list is PGP-signed; the signature is not verified here). Only the tarball is built: no
       # package is installed and no script from it is run except the project's own Makefile. This job has not been run
-      # yet; a failure of the build step itself is a problem with this job, not with Siftelo.
+      # yet; a failure of the build step itself is a problem with this job, not with Exetav.
       - name: Record runtime versions (runner Git)
         run: |
           echo "runner image: ${ImageOS:-unknown} ${ImageVersion:-unknown}"
@@ -298,7 +298,7 @@ jobs:
 
       - name: Build Git 2.32.0 from the checksum-verified release tarball (installed, not yet on PATH)
         run: |
-          test -f /usr/include/zlib.h || { echo "zlib development headers are missing on this image: a defect of this job, not a finding about Siftelo"; exit 1; }
+          test -f /usr/include/zlib.h || { echo "zlib development headers are missing on this image: a defect of this job, not a finding about Exetav"; exit 1; }
           # SIF-DEV-005 R11: bounded download (HTTP/1.1, 3 attempts per URL, 900 s in total, three official kernel.org
           # locations of the same file) that accepts only bytes whose SHA-256 equals the pinned value; a mismatch is
           # never retried and never falls back. The check is then repeated here, unchanged from SIF-DEV-003A.
@@ -343,7 +343,7 @@ jobs:
         run: |
           source "$RUNNER_TEMP/activate-git-2.32.0.sh"
           export GIT_ALLOW_PROTOCOL=file
-          python beta/proposed-ci/ci_check.py --artifacts "$RUNNER_TEMP/siftelo-artifacts" --baseline-src "$RUNNER_TEMP/baseline/src"
+          python beta/proposed-ci/ci_check.py --artifacts "$RUNNER_TEMP/exetav-artifacts" --baseline-src "$RUNNER_TEMP/baseline/src"
 
       # SIF-DEV-005 R12. Runs even after a failure, is told the driver step's outcome, and reports the partial evidence
       # that exists. After a driver failure it exits 0 (the driver step keeps the job red and its error stays the
@@ -352,4 +352,4 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           DRIVER_OUTCOME: ${{ steps.driver.outcome }}
-        run: python beta/proposed-ci/record_evidence.py --artifacts "$RUNNER_TEMP/siftelo-artifacts" --driver-outcome "$DRIVER_OUTCOME"
+        run: python beta/proposed-ci/record_evidence.py --artifacts "$RUNNER_TEMP/exetav-artifacts" --driver-outcome "$DRIVER_OUTCOME"

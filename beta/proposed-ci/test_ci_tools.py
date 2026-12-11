@@ -38,7 +38,7 @@ PINNED_SHA256 = "68a841da3c4389847ecd3301c25eb7e4a51d07edf5f0168615ad6179e3a8362
 def evidence(directory: Path, *, passed: bool = True, with_sums: bool = True, inventories: int = 2) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     if with_sums:
-        (directory / "SHA256SUMS.txt").write_text("aa  siftelo-0.3.0rc1-py3-none-any.whl\n", encoding="utf-8")
+        (directory / "SHA256SUMS.txt").write_text("aa  exetav-0.3.0-py3-none-any.whl\n", encoding="utf-8")
     report = {"status": "passed" if passed else "failed", "tests": [
         {"label": "unit tests, repository", "ran": 5, "counts": {"skipped": 1}, "seconds": 1.0}], "reproducibility": {},
         "failure": None if passed else "unit tests, repository: expected exit 0, got 1"}
@@ -600,7 +600,7 @@ class MacosDiagnostic(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             src = Path(t) / "src"
             shutil.copytree(REPO / "src", src, ignore=shutil.ignore_patterns("__pycache__"))
-            target = src / "siftelo" / "gitinspect.py"
+            target = src / "exetav" / "gitinspect.py"
             text = target.read_text(encoding="utf-8")
             needle = 'worktree_files += [entry / "config.worktree" for entry in linked.iterdir() if entry.is_dir()]'
             self.assertIn(needle, text)

@@ -29,12 +29,12 @@ import time
 import unittest
 from pathlib import Path
 
-# `helpers` also puts ../src on sys.path, so it must be imported before `siftelo`.
+# `helpers` also puts ../src on sys.path, so it must be imported before `exetav`.
 from helpers import exclude_from_status, head_of, make_repo, temp_dir, write
-from siftelo import cli
-from siftelo import handoff as handoff_module
-from siftelo import preflight
-from siftelo.report import to_json, to_markdown
+from exetav import cli
+from exetav import handoff as handoff_module
+from exetav import preflight
+from exetav.report import to_json, to_markdown
 
 BRANCH_KEYS = ("Branch",)
 REVISION_KEYS = ("HEAD", "Commit", "SHA")
@@ -335,7 +335,7 @@ class Contradictions(unittest.TestCase):
         self.assertEqual(first, to_json(self.run_text("\n".join(lines) + "\n")))
 
     def test_schema_versions_are_unchanged(self) -> None:
-        from siftelo import manifest as manifest_module, report as report_module
+        from exetav import manifest as manifest_module, report as report_module
         self.assertEqual(report_module.SCHEMA_VERSION, 3)
         self.assertEqual(manifest_module.SUPPORTED_VERSION, 1)
 

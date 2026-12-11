@@ -9,8 +9,8 @@ from pathlib import Path
 
 from helpers import can_symlink, exclude_from_status, head_of, make_repo, temp_dir, write, git
 
-from siftelo import gitinspect, preflight
-from siftelo.report import to_json
+from exetav import gitinspect, preflight
+from exetav.report import to_json
 
 
 def handoff_text(branch: str, head: str, extra: str = "") -> str:

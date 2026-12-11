@@ -27,10 +27,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-# `helpers` also puts ../src on sys.path, so it must be imported before `siftelo`.
+# `helpers` also puts ../src on sys.path, so it must be imported before `exetav`.
 from helpers import exclude_from_status, git, head_of, make_repo, temp_dir, write
-from siftelo import casecheck, preflight, suggest
-from siftelo.report import to_dict, to_json, to_markdown
+from exetav import casecheck, preflight, suggest
+from exetav.report import to_dict, to_json, to_markdown
 
 BODY = "alpha\nbeta\ngamma\ndelta\nepsilon\nzeta\neta\ntheta\n"
 FILES = {

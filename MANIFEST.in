@@ -1,4 +1,4 @@
-# Source distribution (sdist) contents for Siftelo.
+# Source distribution (sdist) contents for Exetav.
 # The wheel is defined by [tool.setuptools.packages.find] in pyproject.toml; the licence file is
 # added to both by license-files in pyproject.toml.
 #

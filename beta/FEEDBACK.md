@@ -1,8 +1,8 @@
-# Siftelo 0.2.0: feedback instructions
+# Exetav: feedback instructions (written for 0.2.0, published as Siftelo)
 
-> **Release-candidate note (SIF-DEV-003).** This source tree is the local, unpublished release candidate `0.3.0rc1`. The currently supported public release is **0.2.0** (GitHub prerelease `v0.2.0`). Feedback on the candidate is welcome only after it is published; until then report problems against 0.2.0.
+> **Version note.** This document describes Exetav `0.3.0`. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. Say in your report whether it concerns Exetav 0.3.0 or the earlier Siftelo 0.2.0.
 
-Thank you for testing Siftelo. Feedback is most useful when it is specific and when it is safe to share.
+Thank you for testing Exetav. Feedback is most useful when it is specific and when it is safe to share.
 
 ## Where to send feedback
 
@@ -16,7 +16,7 @@ Security problems are not feedback: see `SECURITY.md`.
 
 Answer what you can. Short answers are fine.
 
-1. Which handoff format did you test with, and did Siftelo understand it?
+1. Which handoff format did you test with, and did Exetav understand it?
 2. Which finding surprised you most: a false `stale`, a missing `stale`, or an `unknown` that should have
    been resolved?
 3. Did a blocker marker (`Blocked:` / `Blocker:`) get counted when it should not, or ignored when it should
@@ -45,13 +45,13 @@ cd synthetic
 git -c user.name=Test -c user.email=test@example.invalid commit --allow-empty -m "synthetic"
 ```
 
-Then put a handoff that shows the problem beside it, and run Siftelo on that folder. A synthetic example can be
+Then put a handoff that shows the problem beside it, and run Exetav on that folder. A synthetic example can be
 shared in full.
 
 ## Feedback template
 
 ```markdown
-Siftelo version: 0.2.0 (published prerelease v0.2.0)
+Version (Exetav 0.3.0, or the published Siftelo 0.2.0 prerelease v0.2.0):
 Install route: source tree / wheel / other
 OS and version:
 Python version:

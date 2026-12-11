@@ -3,18 +3,18 @@
 Status: applies to the published 0.1.0 early beta and the published 0.2.0 prerelease (`v0.2.0`). The owner verified the
 configuration of private vulnerability reporting; a test report's delivery has not been recorded.
 
-Siftelo is a read-only preflight tool. It is not a sandbox: it does not make an untrusted repository safe to open,
+Exetav is a read-only preflight tool. It is not a sandbox: it does not make an untrusted repository safe to open,
 and its results are not security decisions. Read `beta/SECURITY-GUIDANCE.md` and `beta/LIMITATIONS.md` before you
-point Siftelo at a repository you do not control.
+point Exetav at a repository you do not control.
 
 ## Supported versions
 
-**Actively supported version: 0.2.0**, published as the [`v0.2.0` GitHub prerelease](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0).
+**Exetav 0.3.0** is the version this source tree describes. A version is supported once it has a release on the project's [GitHub releases page](https://github.com/MdAbdurRazzaq/siftelo/releases); this file does not state which releases exist.
 
-The local source tree is the unpublished release candidate `0.3.0rc1`. It is not a supported release until it is published.
+Siftelo 0.2.0 (the [`v0.2.0` GitHub prerelease](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0), published under the old name) is a historical release. Report problems against Exetav 0.3.0 where you can reproduce them there, and say which version you used.
 
 The published 0.1.0 early beta ([`v0.1.0`](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.1.0)) remains
-published and is not withdrawn. It receives no backported fixes; report problems against 0.2.0. No earlier version has
+published and is not withdrawn. It receives no backported fixes. No earlier version has
 been published.
 
 ## Reporting a vulnerability
@@ -30,7 +30,7 @@ reproduction.
 
 Include in your report:
 
-- the Siftelo version, the install route, the operating system, and the Python and Git versions;
+- the Exetav version, the install route, the operating system, and the Python and Git versions;
 - a minimal **synthetic** reproduction.
 
 Do not send private repositories, real handoffs, reports that contain paths or names, or any secret.

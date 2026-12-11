@@ -24,12 +24,12 @@ import json
 import unittest
 from pathlib import Path
 
-# `helpers` also puts ../src on sys.path, so it must be imported before `siftelo`.
+# `helpers` also puts ../src on sys.path, so it must be imported before `exetav`.
 from helpers import exclude_from_status, git, head_of, make_repo, temp_dir, write
-from siftelo import handoff as handoff_module
-from siftelo import manifest as manifest_module
-from siftelo import preflight, report as report_module
-from siftelo.report import to_json, to_markdown
+from exetav import handoff as handoff_module
+from exetav import manifest as manifest_module
+from exetav import preflight, report as report_module
+from exetav.report import to_json, to_markdown
 
 KEYS = ("HEAD", "Commit", "SHA")
 

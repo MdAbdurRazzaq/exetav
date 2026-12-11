@@ -12,8 +12,8 @@ from pathlib import Path
 
 from helpers import exclude_from_status, git, head_of, make_repo, temp_dir, write
 
-from siftelo import preflight
-from siftelo.handoff import parse_handoff
+from exetav import preflight
+from exetav.handoff import parse_handoff
 
 MANIFEST_BRANCH_EVIDENCE = "manifest:repository.expected_branch"
 

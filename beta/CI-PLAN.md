@@ -1,8 +1,8 @@
-# Siftelo: continuous-integration plan (active, manual trigger only)
+# Exetav: continuous-integration plan (active, manual trigger only)
 
 > **Hosted results for the candidate (accepted results, recorded in SIF-DEV-010 from its authorisation; this workspace did not query GitHub).** Run 47554566645 (SIF-DEV-004, commit `94dd5dd`): 3 of 11 jobs passed, 8 failed (historical failure, kept). Run 47639155514 (commit `cb8878e`): 7 of 11 passed; the four macOS jobs failed at the driver's skip comparison. Run 47647212496 (commit `bc2ef39`): all four active macOS jobs passed. The runtime source is identical at `cb8878e` and `bc2ef39`. Together: successful hosted coverage of all 11 configurations, **not** one successful full-matrix run at one commit. The first-run macOS findings (L-31, L-32) were never explained. See "Hosted results after SIF-DEV-005" at the end. The SIF-DEV-010 changes altered runtime source and have not run on a hosted runner.
 >
-> **Release-candidate note (SIF-DEV-003).** This source tree is the local, unpublished release candidate `0.3.0rc1`. The currently supported public release is **0.2.0** (GitHub prerelease `v0.2.0`). The workflow and driver were prepared for the candidate in SIF-DEV-003; they have **not** been run for it. Everything below that says "six jobs" and "465 tests" describes the 0.2.0 run; the changes for the candidate are listed in the section "Changes for the 0.3.0 candidate".
+> **Version note.** This document describes Exetav `0.3.0`. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. The workflow and driver below were prepared for 0.3.0 and have **not** been run at a final commit. Everything below that says "six jobs" and "465 tests" describes the 0.2.0 run; the 0.3.0 changes are in the section "Changes for the 0.3.0 candidate". The workflow reports hashes in its job logs and uploads no artifact, so it does not retain downloadable release files (see `beta/BUILD-PROCEDURE.md` section 7).
 
 Status: the workflow is in `.github/workflows/ci-manual-validation.yml` and has run twice on GitHub-hosted runners:
 run [45613575986](https://github.com/MdAbdurRazzaq/siftelo/actions/runs/45613575986) (0.1.0 history, all six jobs
@@ -56,15 +56,15 @@ output.
    `Ran N tests` line.
 3. Build the wheel and the source distribution twice, each from a clean copy of the distribution inputs, with
    `SOURCE_DATE_EPOCH` set to the commit time. The two wheel hashes must match. The sdist hash is reported only.
-4. Check the wheel's contents: only the `siftelo` package and its metadata; the licence file present; the
+4. Check the wheel's contents: only the `exetav` package and the `exetav-<version>.dist-info` metadata, with the single `exetav` console entry point and nothing named `siftelo`; the licence file present; the
    metadata carries `License-Expression: Apache-2.0`.
 5. Extract the sdist into a new folder and run the unit tests there, expected 0. The job log shows the `Ran N tests`
    line for this run too.
 6. Rebuild the wheel from the extracted sdist. Its hash must match the clean-copy wheel.
-7. Create a fresh virtual environment and install the wheel with `--no-index --no-deps`. Run `siftelo --version`
-   (expected `siftelo 0.2.0`) and `siftelo --help`, both expected 0.
+7. Create a fresh virtual environment and install the wheel with `--no-index --no-deps`. Run `exetav --version`
+   (expected `exetav <version>`; `python -m exetav --version` must print the same and `python -m siftelo` must not exist) and `exetav --help`, both expected 0.
 8. Build the two demonstrations from the extracted sdist's `examples/`: the correct build and the `--stale` build.
-   Run `siftelo` on each example, in Markdown and JSON. Expected: correct build 3, stale build 1.
+   Run `exetav` on each example, in Markdown and JSON. Expected: correct build 3, stale build 1.
 9. Write the wheel, the sdist, `SHA256SUMS.txt` and the demonstration reports to the artifacts folder. The workflow
    prints `SHA256SUMS.txt` into the job log.
 
@@ -138,7 +138,7 @@ a pin needs owner review before the next hosted run.
   skip lines do not add up to the reported skip count or if the repository and the sdist ran different tests.
 - **Package checks.** Exact wheel member set, `RECORD` hashes, metadata (name, canonical PEP 440 version, `Requires-Python`,
   licence expression and files, no `Requires-Dist`), no credential patterns or local development paths, sdist top-level
-  allow-list and forbidden path components, a clean environment holding only `siftelo`, and the new deployment-evidence
+  allow-list and forbidden path components, a clean environment holding only `exetav`, and the new deployment-evidence
   demonstration (exit 3, then 1).
 - **Differential.** With `--baseline-src` (an LF export of the `v0.2.0` tag's `src`), the driver runs the 99 harness self-tests (90 before SIF-DEV-005) and
   the strengthened 34-case differential (`beta/proposed-ci/differential/`). The workflow passes it on every job.
@@ -156,7 +156,7 @@ Windows jobs passed; the three Ubuntu jobs, the four macOS jobs and the Git 2.32
 | finding | what failed | what is established | local correction |
 |---|---|---|---|
 | R08 | Ubuntu: `test_wrong_case_directory_component_becoming_verified_is_caught` | **Confirmed.** On a case-sensitive file system a wrong-case reference does not resolve, so the mutation changes no output | capability probe (not an OS name), a deterministic case overlay for the differential (`--case-overlay`, simulation only) and a second, simulated 34-case pass in the driver; comparator and permitted-change rules unchanged |
-| R09 | macOS: `test_composed_and_decomposed_unicode_are_different_names_and_not_normalised` | Siftelo's status parser is exact (**confirmed**). Why only the composed name reached Git's index on macOS is **a hypothesis** (Git precomposes command-line arguments) | names staged through stdin; the strict test skips by index-content capability; byte-level and oracle tests added; no normalisation added |
+| R09 | macOS: `test_composed_and_decomposed_unicode_are_different_names_and_not_normalised` | Exetav's status parser is exact (**confirmed**). Why only the composed name reached Git's index on macOS is **a hypothesis** (Git precomposes command-line arguments) | names staged through stdin; the strict test skips by index-content capability; byte-level and oracle tests added; no normalisation added |
 | R10 | macOS: `test_config_worktree_detected_when_path_contains_glob_characters` (`status_inspected=True`) | **Cause not established.** The fixture was fragile (**confirmed**: a hand-made `.git/worktrees/w1` without `gitdir` is stale to Git and `git worktree prune` removes it, which reproduces the hosted symptom). That Git's background maintenance did this on macOS is **a hypothesis**, not reproduced | genuine linked-worktree fixture, maintenance disabled in test Git runs, fixture-integrity assertions with a self-diagnosing message; the security boundary and its assertion are unchanged |
 | R11 | Git 2.32.0 tarball: `curl: (92) HTTP/2 stream 0 was not closed cleanly` | a single unretried HTTP/2 download | `fetch_git_source.sh`: HTTP/1.1, 3 attempts per URL, 900 s budget, three official kernel.org URLs, pinned SHA-256 retained, a mismatch is never retried (not yet exercised against the real hosts) |
 | R12 | evidence step failed after a driver failure | **Confirmed.** It read files that exist only after a full success | `record_evidence.py`: reports partial evidence after a failure (the driver's failure stays the failure); fails when a successful driver left required evidence missing |
@@ -197,7 +197,7 @@ so the table is a record of what was stated, not an independent verification.
 
 **What this does and does not show.** Every one of the 11 configurations has passed on a hosted runner, but in two runs at two commits. It is
 **not** a single successful full-matrix run at one final commit, and it covers the runtime source of `bc2ef39`. SIF-DEV-010 changed runtime
-source (`src/siftelo/textio.py` is new; `preflight.py` and `manifest.py` changed), so none of these runs covers the current tree.
+source (`src/exetav/textio.py` (then `src/siftelo/textio.py`) is new; `preflight.py` and `manifest.py` changed), so none of these runs covers the current tree.
 
 **Required before any release:** after the final identity and the release candidate are approved, one hosted run of the full matrix
 (`include_macos` and `include_git_floor` both true, 11 jobs) at the final commit, with the run id and the eleven job results recorded.

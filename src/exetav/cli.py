@@ -1,7 +1,7 @@
 """Command-line entry point. Read-only: the report is written to stdout only.
 
 There is deliberately no --output option. Redirect stdout if a file is needed,
-for example `siftelo ... > report.md`. Redirection is the caller's own
+for example `exetav ... > report.md`. Redirection is the caller's own
 explicit choice; the tool itself never writes a file.
 
 Exit codes:
@@ -25,11 +25,11 @@ from .template import render_template
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="siftelo",
+        prog="exetav",
         description="Read-only check of whether a Markdown handoff still matches the repository.",
         epilog="Exit codes: 0 no contradiction (not verified readiness), 1 contradiction, "
                "2 input error, 3 review required. "
-               "`siftelo template` prints an unfilled handoff template to stdout (it checks nothing).",
+               "`exetav template` prints an unfilled handoff template to stdout (it checks nothing).",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("--project-root", required=True, type=Path,
@@ -50,10 +50,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def build_template_parser() -> argparse.ArgumentParser:
-    # `siftelo template` accepts only the standard help options (-h, --help). Any other argument, including
+    # `exetav template` accepts only the standard help options (-h, --help). Any other argument, including
     # --format, --project-root or --handoff, is refused with exit 2, so it cannot be combined with a check.
     return argparse.ArgumentParser(
-        prog="siftelo template",
+        prog="exetav template",
         description="Print an unfilled Markdown handoff template to stdout. It reads nothing and checks nothing; "
                     "the author completes every value. Accepts only -h and --help; any other argument exits 2.",
     )

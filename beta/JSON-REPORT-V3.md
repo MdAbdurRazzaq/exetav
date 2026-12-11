@@ -1,6 +1,6 @@
 # JSON report: schema version 3 (migration from version 2)
 
-This note applies to `siftelo --format json`. It covers the one field whose meaning changed in
+This note applies to `exetav --format json` (`siftelo --format json` in 0.2.0). It covers the one field whose meaning changed in
 `schema_version` 3, and shows how a consumer can support both versions.
 
 ## What did not change
@@ -143,7 +143,7 @@ documented cases (see `beta/LIMITATIONS.md`):
   as `\udcff`). No key is added; a rename's origin path is not serialised. A lone surrogate escape is valid JSON
   syntax and is kept by Python and JavaScript parsers, but RFC 8259 calls the behaviour of software receiving it
   unpredictable and a strict parser (for example one that requires well-formed Unicode, as I-JSON does) may reject the
-  report or replace the character. Siftelo never substitutes a valid-looking character and does not change the schema
+  report or replace the character. Exetav never substitutes a valid-looking character and does not change the schema
   for this rare case; a consumer that must accept every report should tolerate it.
 * A reference or manifest evidence path whose letter case differs from the file system's stored name is `stale`
   instead of `verified_metadata`, and one whose spelling cannot be established is `unknown` (SIF-B18). A reference

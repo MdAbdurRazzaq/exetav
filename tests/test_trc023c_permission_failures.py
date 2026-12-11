@@ -36,10 +36,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-# `helpers` also puts ../src on sys.path, so it must be imported before `siftelo`.
+# `helpers` also puts ../src on sys.path, so it must be imported before `exetav`.
 from helpers import exclude_from_status, git, head_of, make_repo, temp_dir, write
-from siftelo import gitinspect, manifest as manifest_module, preflight, report as report_module
-from siftelo.report import to_json, to_markdown
+from exetav import gitinspect, manifest as manifest_module, preflight, report as report_module
+from exetav.report import to_json, to_markdown
 
 SRC = Path(__file__).resolve().parent.parent / "src"
 
@@ -405,7 +405,7 @@ class NearbyFilesystemAccessFailures(_Base):
 def _cli(*args: str) -> subprocess.CompletedProcess:
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
     env["PYTHONPATH"] = str(SRC)
-    return subprocess.run([sys.executable, "-m", "siftelo", *args], capture_output=True, text=True, env=env,
+    return subprocess.run([sys.executable, "-m", "exetav", *args], capture_output=True, text=True, env=env,
                           stdin=subprocess.DEVNULL, timeout=120)
 
 

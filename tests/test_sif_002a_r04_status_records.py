@@ -30,7 +30,7 @@ Git's documented `--porcelain=v1` status pairs (git-status(1), "Short Format" an
     U           U    unmerged, both modified
     -------------------------------------------------
     ?           ?    untracked
-    !           !    ignored (only with --ignored, which Siftelo does not pass; the pair is still a documented one)
+    !           !    ignored (only with --ignored, which Exetav does not pass; the pair is still a documented one)
 
 The table is transcribed independently below and compared with the parser over EVERY two-character
 combination of the status alphabet, so a pair that is merely made of legitimate letters cannot slip through.
@@ -46,9 +46,9 @@ from pathlib import Path
 from unittest import mock
 
 from helpers import exclude_from_status, head_of, make_repo, temp_dir, write
-from siftelo import gitinspect, preflight, suggest
-from siftelo.gitinspect import ChangedFile, GitError, _parse_status_z
-from siftelo.report import to_json, to_markdown
+from exetav import gitinspect, preflight, suggest
+from exetav.gitinspect import ChangedFile, GitError, _parse_status_z
+from exetav.report import to_json, to_markdown
 
 ALPHABET = " MTADRCU?!"
 

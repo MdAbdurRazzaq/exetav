@@ -158,7 +158,7 @@ def _kill_process(proc: subprocess.Popen) -> None:
     """Stop the child and anything in its process group, then reap it.
 
     On POSIX the child starts a new session, so its group can be signalled as one.
-    On Windows only the direct child is terminated: Siftelo disables Git's own
+    On Windows only the direct child is terminated: Exetav disables Git's own
     helpers (fsmonitor, untracked cache), so the direct child is the only process
     it starts for these commands.
     """
@@ -215,7 +215,7 @@ def run_bounded(argv: list[str], *, cwd: Path, env: dict[str, str], timeout: flo
             outcome["error"] = exc
 
     deadline = time.monotonic() + timeout
-    thread = threading.Thread(target=reader, name="siftelo-git-reader", daemon=True)
+    thread = threading.Thread(target=reader, name="exetav-git-reader", daemon=True)
     finished = False
     try:
         thread.start()
@@ -345,7 +345,7 @@ def _documented_status_pairs() -> frozenset[str]:
         D                deleted from index
         [ MTARC]    M T D  changed or deleted in the work tree; R and C: renamed or copied in the work tree
         DD AU UD UA DU AA UU   unmerged
-        ??  untracked          !!  ignored (only with --ignored, which Siftelo does not pass)
+        ??  untracked          !!  ignored (only with --ignored, which Exetav does not pass)
 
     Letters that are individually legitimate are not enough: `?M` is not a Git status, and a pair that Git
     cannot emit means the output is not what this parser understands, so it is rejected (fail closed).

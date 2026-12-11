@@ -20,7 +20,7 @@ Test groups
     CandidateHygiene     what may and may not be named
     Rendering            Markdown/JSON agreement and escaping of untrusted names
     Invariants           nothing but suggestion text changes; no new Git command; schema unchanged
-    SuggestUnits         the `siftelo.suggest` module in isolation, with injected inputs
+    SuggestUnits         the `exetav.suggest` module in isolation, with injected inputs
 """
 from __future__ import annotations
 
@@ -30,10 +30,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-# `helpers` also puts ../src on sys.path, so it must be imported before `siftelo`.
+# `helpers` also puts ../src on sys.path, so it must be imported before `exetav`.
 from helpers import can_symlink, exclude_from_status, git, head_of, make_repo, temp_dir, write
-from siftelo import gitinspect, preflight
-from siftelo.report import to_json, to_markdown
+from exetav import gitinspect, preflight
+from exetav.report import to_json, to_markdown
 
 GENERIC_REFERENCE = "Update or remove the reference in the handoff."
 GENERIC_EVIDENCE = "Regenerate the evidence file or correct the manifest path."
@@ -341,7 +341,7 @@ class CandidateHygiene(_Base):
         self.assertEqual(text, GENERIC_REFERENCE)
 
     def test_overlong_destination_is_not_suggested(self) -> None:
-        from siftelo import suggest
+        from exetav import suggest
         long_name = "docs/" + "n" * (suggest.MAX_CANDIDATE_LENGTH + 10) + ".txt"
         write(self.repo, long_name, "x\n")
         os.remove(self.repo / "docs" / "old.txt")
@@ -405,7 +405,7 @@ class Invariants(_Base):
         manifest = self.manifest([{"path": "evidence/log.txt", "sha256": "0" * 64}, {"path": "docs/keep.txt"}])
         handoff = self.handoff(["docs/old.txt", "docs/keep.txt", "../x", "docs/none.txt"], links=["docs/old.txt"])
         with_suggestions = self.run_check(handoff, manifest)
-        with mock.patch("siftelo.suggest.RenameSuggester.extend", lambda self, base, relative: base):
+        with mock.patch("exetav.suggest.RenameSuggester.extend", lambda self, base, relative: base):
             without = self.run_check(handoff, manifest)
         self.assertEqual(self.comparable(with_suggestions), self.comparable(without))
         self.assertEqual(with_suggestions.counts(), without.counts())
@@ -449,16 +449,16 @@ class Invariants(_Base):
     def test_without_a_stale_reference_the_report_is_unchanged_by_the_feature(self) -> None:
         handoff = self.handoff(["docs/keep.txt"])
         a = to_json(self.run_check(handoff))
-        with mock.patch("siftelo.suggest.RenameSuggester.extend", lambda self, base, relative: base):
+        with mock.patch("exetav.suggest.RenameSuggester.extend", lambda self, base, relative: base):
             b = to_json(self.run_check(handoff))
         self.assertEqual(a, b)
 
 
 class SuggestUnits(unittest.TestCase):
-    """`siftelo.suggest` in isolation."""
+    """`exetav.suggest` in isolation."""
 
     def setUp(self) -> None:
-        from siftelo import casecheck, suggest
+        from exetav import casecheck, suggest
         self.suggest, self.casecheck = suggest, casecheck
         self._tmp = temp_dir()
         self.addCleanup(self._tmp.cleanup)
@@ -538,7 +538,7 @@ class SuggestUnits(unittest.TestCase):
         s = self.make([self.cf("R ", "docs/line\nbreak.txt", "docs/old.txt")])
         text = s.extend(GENERIC_REFERENCE, "docs/old.txt")
         self.assertIn("docs/line\nbreak.txt", text)
-        from siftelo.report import safe_text
+        from exetav.report import safe_text
         self.assertNotIn("\n", safe_text(text))
 
 

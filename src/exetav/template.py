@@ -1,11 +1,11 @@
-"""Unfilled Markdown handoff template for `siftelo template` (SIF-B10).
+"""Unfilled Markdown handoff template for `exetav template` (SIF-B10).
 
 The template is a constant. It reads nothing, runs no subprocess and makes no network call. It records no
 repository state, test result or approval: the author completes every value. Its Branch and HEAD lines are empty
 on purpose, so an unfilled copy is checked as review required (exit 3), never as verified.
 
 Every sentence is written so that the handoff grammar (see beta/STRUCTURED-HANDOFF.md and the module docstring of
-siftelo.handoff) reads nothing from it: no supported key at the start of a line, no backticked path in the Evidence
+exetav.handoff) reads nothing from it: no supported key at the start of a line, no backticked path in the Evidence
 section, no test-success wording and no Blocked or Pending approval line. Only the two empty metadata lines are read,
 and they produce warnings.
 """
@@ -16,7 +16,7 @@ TEMPLATE = """\
 # Handoff: (short title)
 
 Unfilled template. It states no repository state, no test result and no approval.
-Complete every value, delete each instruction, then run siftelo on this file.
+Complete every value, delete each instruction, then run exetav on this file.
 An unfilled copy is reported as review required (exit 3), not as verified.
 
 ## Current repository state
@@ -42,7 +42,7 @@ Evidence files are checked when the handoff is read.
 ## Reported test results
 
 Add each test run you performed. Give the exact command and what it reported, in your own words.
-Siftelo records these as agent-reported and does not re-run them.
+Exetav records these as agent-reported and does not re-run them.
 
 Test command: (fill in the exact command)
 Reported result: (fill in what the run reported, or write not run)

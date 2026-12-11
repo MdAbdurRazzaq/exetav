@@ -52,7 +52,7 @@ MAX_CANDIDATES = 3
 MAX_CANDIDATE_CHECKS = 300
 MAX_CANDIDATE_LENGTH = 120
 
-_ADVICE = ("This reference is still reported as stale. Correct the handoff yourself, then run siftelo again. "
+_ADVICE = ("This reference is still reported as stale. Correct the handoff yourself, then run exetav again. "
            "A Git rename report is a heuristic; it is not proof that the file is the same file or that its "
            "content is still valid.")
 

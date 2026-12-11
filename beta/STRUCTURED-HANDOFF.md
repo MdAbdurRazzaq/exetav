@@ -1,7 +1,7 @@
 # Structured handoff guidance (0.2.0 candidate)
 
-This guide shows one way to write a handoff that Siftelo can check. It is **guidance, not a required format**.
-Siftelo reads any Markdown handoff, and it reads only the explicit markers described here. Nothing in this guide
+This guide shows one way to write a handoff that Exetav can check. It is **guidance, not a required format**.
+Exetav reads any Markdown handoff, and it reads only the explicit markers described here. Nothing in this guide
 generates a handoff automatically, and no repository state is written for you. The author decides what to say and
 what to verify.
 
@@ -13,7 +13,7 @@ HEAD). In an Evidence section write a file path alone: `src/parser.py:42` is `re
 
 Write each kind of statement under its own heading so a reader (or a reviewer) can tell them apart.
 
-| Section | What it holds | How Siftelo treats it |
+| Section | What it holds | How Exetav treats it |
 |---|---|---|
 | Current repository assertions | `Branch:`, `HEAD:`, `Commit:` or `SHA:` lines | Read as **current-state** assertions and compared with the repository. A mismatch is `stale`. |
 | Historical revisions | Prose, or `Previous HEAD:` lines | **Not read** as assertions. Never compared, never used to decide anything. |
@@ -45,7 +45,7 @@ Previous HEAD (historical, not checked): 89abcdef0123456789abcdef0123456789abcde
 
 ## Agent-reported test results
 
-- The unit tests passed on the author's machine. Not re-executed by Siftelo.
+- The unit tests passed on the author's machine. Not re-executed by Exetav.
 
 ## Blockers and approvals
 
@@ -61,15 +61,15 @@ Previous HEAD (historical, not checked): 89abcdef0123456789abcdef0123456789abcde
 Run it with:
 
 ```powershell
-siftelo --project-root . --handoff handoff.md
+exetav --project-root . --handoff handoff.md
 ```
 
 ## 3. Optional manifest example
 
 A manifest adds checks that the Markdown cannot express, such as an evidence hash and a claim status. It is optional.
-The schema is version 1 (`beta/JSON-REPORT-V3.md` covers the report, and `src/siftelo/manifest.py` holds the
+The schema is version 1 (`beta/JSON-REPORT-V3.md` covers the report, and `src/exetav/manifest.py` holds the
 authoritative field list). Unknown fields are refused. Replace the placeholder `sha256` with a real 64-character
-hex digest before you run Siftelo: a malformed value is an input error (exit 2), not a finding.
+hex digest before you run Exetav: a malformed value is an input error (exit 2), not a finding.
 
 ```json
 {
@@ -112,32 +112,32 @@ Recognised (read as current-state assertions):
   item or a blockquote, with an optional backticked value. Revisions are 7 to 40 hex characters.
 - Anything after the value, such as `(current)`, is not read.
 - Test-success sentences: a test, check or CI word followed closely by a pass-type word. These become `agent_reported`
-  claims. Siftelo does not parse other narrative results, such as "all green" or "reviewed by a colleague", and
+  claims. Exetav does not parse other narrative results, such as "all green" or "reviewed by a colleague", and
   produces no finding for them.
 
 Unsupported (not read as assertions, and never inferred to be one):
 
 - `Previous HEAD:`, `Parent:`, or any key in the middle of a sentence.
 - A SHA or branch name in ordinary prose, or inside a fenced or indented code block.
-- A line that starts with a key wrapped in emphasis the grammar does not read, such as `**Branch: main**`. Siftelo
+- A line that starts with a key wrapped in emphasis the grammar does not read, such as `**Branch: main**`. Exetav
   names such a line in a warning instead of ignoring it silently.
 
 ## 6. Historical references
 
-Siftelo does not infer historical context from headings, prose or trailing words. A `HEAD:`, `Commit:`, `SHA:` or
+Exetav does not infer historical context from headings, prose or trailing words. A `HEAD:`, `Commit:`, `SHA:` or
 `Branch:` line is a current-state assertion wherever it appears. Under a heading such as "Historical milestone", an
 old revision on a `Commit:` line is still checked, and a mismatch is reported as `stale` (exit 1).
 
 To record history without an assertion, write it in prose or as `Previous HEAD:` with no supported key, as in the
-example above. Siftelo then records nothing about it.
+example above. Exetav then records nothing about it.
 
 ## 7. Scope of external Git metadata approval
 
-By default Siftelo reads Git metadata only inside the project root. A linked worktree or a separate Git directory
+By default Exetav reads Git metadata only inside the project root. A linked worktree or a separate Git directory
 keeps its metadata outside the root, and that metadata is reported as `unknown`.
 
 `--allow-external-git-metadata` approves reading that metadata. It widens only the Git-metadata boundary. It does not
-let Siftelo read project content outside the root, and the full configuration audit still runs. Give the flag only
+let Exetav read project content outside the root, and the full configuration audit still runs. Give the flag only
 when you know where the metadata lives.
 
 ## 8. How results are read
@@ -148,17 +148,17 @@ when you know where the metadata lives.
 - Exit 3: review required. `unknown` means insufficient verification. It is not a false statement.
 
 Before you change a branch or a revision, decide which repository state is authoritative. Then correct either the
-handoff or the repository, and run Siftelo again.
+handoff or the repository, and run Exetav again.
 
 ## 9. Deployment and other external observations
 
 Something seen outside the repository, such as a production route, a dashboard or a hosted build, can be recorded as
-a file and linked as evidence. Siftelo then does only two things with it: it checks that the file exists, and, if a
+a file and linked as evidence. Exetav then does only two things with it: it checks that the file exists, and, if a
 manifest gives a hash, it checks that the file still has the recorded bytes.
 
 - A present file, or a matching hash, shows that the file is unchanged since the hash was recorded. It does **not**
   show that what the file says is true, and it does not show that it is still current.
-- Siftelo does not contact any server and does not verify deployment health, readiness, test success or security.
+- Exetav does not contact any server and does not verify deployment health, readiness, test success or security.
 - Record the observation in the file itself: the URL, the UTC time, the result, the method, and the commit.
 - Keep what the file says as a manifest claim with status `agent_reported`. It stays the author's claim, and while it
   is under review the exit code is 3.

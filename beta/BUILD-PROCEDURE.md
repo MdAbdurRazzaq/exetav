@@ -1,6 +1,6 @@
-# Siftelo build procedure and reproducibility scope
+# Exetav build procedure and reproducibility scope
 
-Status: written in SIF-DEV-003 for the unpublished candidate `0.3.0rc1`. It documents how the wheel and the source distribution are
+Status: written in SIF-DEV-003 for Exetav `0.3.0`. It documents how the wheel and the source distribution are
 built, and exactly what "reproducible" means for them. It does not publish anything.
 
 ## 1. Short version
@@ -50,7 +50,7 @@ workspace. It is consistent with the hosted Linux wheels of run 46499949582 diff
    copy, so a Windows CRLF checkout and an LF checkout of the same commit give the same wheel.
 4. The driver fails unless: the two clean-copy wheels are byte-identical; the two sdists have identical members; the wheel has exactly the
    expected members with a correct `RECORD` and valid metadata; the sdist has the expected top level and no forbidden content; the wheel
-   rebuilt from the extracted sdist is byte-identical; the clean environment holds only `siftelo`; the tests pass in the repository and
+   rebuilt from the extracted sdist is byte-identical; the clean environment holds only the distribution `exetav` (`exetav` and `python -m exetav` run; no `siftelo` command or module is installed); the tests pass in the repository and
    in the extracted sdist (same test count); and every demonstration exits as expected.
 5. `SHA256SUMS.txt` lists the wheel and the sdist. `BUILD-REPORT.json` holds the rest (versions, counts, skip lists, digests).
 
@@ -62,14 +62,14 @@ workspace. It is consistent with the hosted Linux wheels of run 46499949582 diff
 | CRLF checkout builds the same wheel as an LF checkout | **Demonstrated** for the driver (LF-normalised copies); **not** true for a plain `python -m build` in a CRLF tree |
 | Windows and Linux builds are identical | **Not true**, expected from the `METADATA` newline; **not run** here |
 | Different Python or zlib versions give the same wheel bytes | **Not tested.** Deflate output can depend on the zlib build |
-| Wheel hash stays the same after a later commit | **No.** The build time stamp is the commit time, so a new commit changes the zip timestamps. The candidate's hash is not the release's hash |
-| Source distribution archive bytes | **Not reproducible** (L-23): tar member times and the gzip header carry build time. Member names, modes, sizes and contents are identical; the driver compares a digest over them |
+| Wheel hash stays the same after a later commit | **No.** The build time stamp is the commit time, so a new commit changes the zip timestamps. A local build's hash is not the release's hash |
+| Source distribution archive bytes | **Not reproducible** (L-23): tar member times and the gzip header carry build time. Member names and contents matched in the EXE-DEV-012 scratch builds, but some modes and timestamps differed; the canonical build must check the actual archive inventory |
 
 ## 5. Release rule
 
-The file that is released is the file the release workflow builds from the tagged commit, on the runner, and its checksum is recorded in
-that run. A wheel built on another machine, or the candidate's wheel, is not "the same file". If a GitHub release also carries the
-files, they must be the artifacts of that same run.
+Publish only the retained, verified artifacts of an explicitly approved canonical build from the exact validated commit.
+Record their hashes and provenance. A wheel built on another machine, or a local scratch wheel, is not necessarily the same file.
+The procedure for retaining artifacts is proposed in section 7; no publishing workflow is enabled by this document.
 
 ## 6. Proposed, not applied: a line-ending policy
 
@@ -77,3 +77,22 @@ A `.gitattributes` containing `* text=auto eol=lf` (and no `-text` exceptions: t
 checkout LF and remove the dependence on `core.autocrlf` for people who run `python -m build` directly. It changes how contributors'
 files are checked out, so it needs an owner decision (L-25 already says a line-ending policy needs its own approval). It was **not**
 added. The driver does not need it.
+
+## 7. Retaining release artifacts: current limit and a proposal (not applied)
+
+**Current limit.** The existing hosted validation workflow (`.github/workflows/ci-manual-validation.yml`) uploads nothing: it builds, tests and
+prints SHA-256 values for the wheel and source distribution in its job logs. A passing run therefore proves what the build produced, but
+leaves no downloadable file to publish, and a file built later on another machine is not guaranteed to match (the wheel is reproducible
+from LF sources with a fixed `SOURCE_DATE_EPOCH`; the source distribution archive is not, L-23).
+
+**Proposal, requiring separate owner approval; nothing here is enabled and no workflow is changed.**
+1. Choose one exact final commit and have the hosted validation pass at that commit (all 11 configurations).
+2. In a separately approved step, run the full build driver from that commit's LF export, with the hash-pinned setuptools 84.2.1
+   and `SOURCE_DATE_EPOCH` set to the commit time. Select the exact wheel and sdist retained by that validated build, and record their hashes.
+3. Retain those files (for example as a workflow artifact with a stated retention period, or as the GitHub release assets of the run that
+   built them) and take the release files only from that retained build, never from a later rebuild.
+4. Confirm that the canonical build's full package checks and tests passed, and compare wheel hashes with the corresponding hosted
+   configuration only when the build environment and inputs match. Investigate unexplained differences; do not claim
+   cross-platform wheel or sdist-byte reproducibility. Record `SHA256SUMS.txt` for the retained files.
+5. With separate owner approval, tag the same commit and publish those exact files and checksums. A release workflow, if used, stays
+   inactive until the owner approves it (`beta/proposed-ci/`).

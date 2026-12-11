@@ -8,10 +8,10 @@ from __future__ import annotations
 import json
 import unittest
 
-# `helpers` puts ../src on sys.path, so it must be imported before `siftelo`.
+# `helpers` puts ../src on sys.path, so it must be imported before `exetav`.
 import helpers  # noqa: F401
-from siftelo.preflight import PreflightReport
-from siftelo.report import SCHEMA_VERSION, to_json, to_markdown
+from exetav.preflight import PreflightReport
+from exetav.report import SCHEMA_VERSION, to_json, to_markdown
 
 ROOT = "/synthetic/project"
 

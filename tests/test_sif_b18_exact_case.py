@@ -27,10 +27,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-# `helpers` also puts ../src on sys.path, so it must be imported before `siftelo`.
+# `helpers` also puts ../src on sys.path, so it must be imported before `exetav`.
 from helpers import can_symlink, exclude_from_status, git, head_of, make_repo, temp_dir, write
-from siftelo import preflight
-from siftelo.report import to_json, to_markdown
+from exetav import preflight
+from exetav.report import to_json, to_markdown
 
 FILES = {
     "docs/log.txt": "log\n",
@@ -224,7 +224,7 @@ class InsensitiveFileSystem(_Base):
         if proc.returncode != 0:
             self.skipTest(f"cannot create a junction: {proc.stderr or proc.stdout}")
         exclude_from_status(self.repo, "out")
-        with mock.patch("siftelo.casecheck.CaseVerifier.verify", side_effect=AssertionError("must not be called")):
+        with mock.patch("exetav.casecheck.CaseVerifier.verify", side_effect=AssertionError("must not be called")):
             f = self.finding(self.run_check(self.handoff(["out/secret.txt"])), "out/secret.txt")
         self.assertEqual(f.status, "rejected")
 
@@ -269,7 +269,7 @@ class SensitiveFileSystem(_Base):
         self.assertEqual((f.status, f.message), ("stale", "referenced path does not exist"))
 
     def test_exact_spelling_is_verified_with_bounded_cached_listings(self) -> None:
-        from siftelo.casecheck import OsFileSystem
+        from exetav.casecheck import OsFileSystem
         original = OsFileSystem.entries
         with mock.patch.object(OsFileSystem, "entries", autospec=True, side_effect=original) as listing:
             report = self.run_check(self.handoff(["docs/log.txt", "docs/Sub/Deep.txt"]))
@@ -303,7 +303,7 @@ def forced_listing_filesystem(entries=None, same=True):
 
     `entries(directory)` may be supplied to replace the real listing (to raise or to lie).
     """
-    from siftelo import casecheck
+    from exetav import casecheck
 
     class _Forced(casecheck.OsFileSystem):
         listed: list[str] = []
@@ -325,7 +325,7 @@ class InjectedListing(_Base):
     """Platform-independent: the listing is forced and, where needed, falsified."""
 
     def check(self, fs_class, refs, manifest=None):
-        with mock.patch("siftelo.casecheck.OsFileSystem", fs_class):
+        with mock.patch("exetav.casecheck.OsFileSystem", fs_class):
             return self.run_check(self.handoff(refs), manifest)
 
     def test_listing_that_shows_another_spelling_is_a_mismatch(self) -> None:
@@ -376,8 +376,8 @@ class InjectedListing(_Base):
 class ResourceLimits(_Base):
     def check(self, refs, **limits):
         fs = forced_listing_filesystem()
-        patches = [mock.patch("siftelo.casecheck.OsFileSystem", fs)]
-        patches += [mock.patch(f"siftelo.casecheck.{name}", value) for name, value in limits.items()]
+        patches = [mock.patch("exetav.casecheck.OsFileSystem", fs)]
+        patches += [mock.patch(f"exetav.casecheck.{name}", value) for name, value in limits.items()]
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
@@ -433,14 +433,14 @@ class SafetyUnchanged(_Base):
     def test_rejected_references_are_not_listed_or_checked(self) -> None:
         bad = ["../outside.txt", "/etc/passwd", "C:/Windows/win.ini", "docs/CON", "docs/a.txt:stream", "docs/x.",
                "docs/../../up.txt"]
-        with mock.patch("siftelo.casecheck.CaseVerifier.verify", side_effect=AssertionError("must not be called")):
+        with mock.patch("exetav.casecheck.CaseVerifier.verify", side_effect=AssertionError("must not be called")):
             report = self.run_check(self.handoff(bad))
         rejected = [f for f in report.findings if f.status == "rejected"]
         self.assertGreaterEqual(len(rejected), 5)
         self.assertEqual(report.exit_code(), 1)
 
     def test_missing_reference_keeps_its_message_and_is_not_checked(self) -> None:
-        with mock.patch("siftelo.casecheck.CaseVerifier.verify", side_effect=AssertionError("must not be called")):
+        with mock.patch("exetav.casecheck.CaseVerifier.verify", side_effect=AssertionError("must not be called")):
             f = self.finding(self.run_check(self.handoff(["docs/absent.txt"])), "docs/absent.txt")
         self.assertEqual((f.status, f.message), ("stale", "referenced path does not exist"))
         self.assertEqual(f.suggestion, "Update or remove the reference in the handoff.")
@@ -454,7 +454,7 @@ class SafetyUnchanged(_Base):
             return real_open(file, *args, **kwargs)
 
         with mock.patch("builtins.open", spy):
-            from siftelo import casecheck
+            from exetav import casecheck
             casecheck.CaseVerifier(self.repo).verify(["docs", "log.txt"])
         self.assertEqual(opened, [])
 

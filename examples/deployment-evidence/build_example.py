@@ -11,15 +11,15 @@ Creates <target-dir>/deployment-evidence/ as a fresh synthetic Git repository in
 3. `manifest.json` records that file's SHA-256 and one claim with status `agent_reported`;
 4. `handoff.md` points at the observation file as evidence.
 
-Run Siftelo on the result:
+Run Exetav on the result:
 
 * unaltered: the recorded hash matches, the claim is still `agent_reported` -> exit 3 (review required);
 * with --alter: the observation file is edited after its hash was recorded -> hash mismatch -> exit 1.
 
 Everything here is synthetic. The domain uses the reserved `.invalid` top-level name, so it can never
-resolve. NO network request is made, now or by Siftelo: the "observation" is a made-up text file. Git
+resolve. NO network request is made, now or by Exetav: the "observation" is a made-up text file. Git
 dates and identity are fixed, so repeated builds produce the same commit hashes and the same file hash.
-What this example shows: Siftelo compares a file with a recorded hash. It does not show, and Siftelo does
+What this example shows: Exetav compares a file with a recorded hash. It does not show, and Exetav does
 not establish, that a deployment is healthy or ready, that the observation is true or fresh, or that
 tests pass. The target directory must not already exist. Nothing outside it is written.
 """
@@ -126,7 +126,7 @@ def main(argv: list[str]) -> int:
     target.mkdir(parents=True)
     repo = build(target, "--alter" in argv[1:])
     print(f"repo={repo}")
-    print("run: python -m siftelo --project-root <repo> --handoff handoff.md --manifest manifest.json")
+    print("run: exetav --project-root <repo> --handoff handoff.md --manifest manifest.json")
     return 0
 
 

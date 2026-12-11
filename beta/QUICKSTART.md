@@ -1,13 +1,16 @@
-# Siftelo quick start (synthetic demonstration)
+# Exetav quick start (synthetic demonstration)
 
-> **Release-candidate note (SIF-DEV-003).** This source tree is the local, unpublished release candidate `0.3.0rc1`. The currently supported public release is **0.2.0** (GitHub prerelease `v0.2.0`). File names below are those of 0.2.0. For the candidate, substitute `0.3.0rc1` in the wheel and source-distribution names (see `beta/INSTALLATION.md` section 9).
+> **Version note.** This document describes Exetav `0.3.0`. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. File names below are those of Siftelo 0.2.0. For Exetav 0.3.0, substitute `exetav` and `0.3.0` in the command, wheel and source-distribution names (see `beta/INSTALLATION.md`).
+>
+
+> **Naming (EXE-DEV-011).** The product is now **Exetav**. The published 0.2.0 was released as Siftelo, so the 0.2.0 file and command names (`siftelo-0.2.0-...`, `siftelo`, `python -m siftelo`) are kept where these instructions install or run that release. The Exetav candidate provides only `exetav` and `python -m exetav`: it has no `siftelo` command, module or import, so use `exetav` wherever you run the candidate. Moving between the two distributions is explained in `beta/MIGRATING-FROM-SIFTELO.md`.
 
 This walk-through uses two synthetic repositories that `examples/build_demo.py` creates. It touches no real
 project and needs no network access. It takes about a minute.
 
 ## 0. Install the supplied wheel first
 
-Install the supplied candidate wheel as described in `beta/INSTALLATION.md`, section 2: check its SHA-256 against
+Install the release wheel as described in `README.md` ("Install") and `beta/INSTALLATION.md`: check its SHA-256 against
 `SHA256SUMS.txt`. Install it only if the check passes, into a new virtual environment with `--no-index --no-deps`. The commands below
 then use the installed `siftelo.exe`.
 
@@ -78,7 +81,7 @@ Look for these things:
    The `Coverage notice` below it lists what the checks do not cover.
 2. The `Findings`: each has a status (see `README.md`, "Statuses").
 3. The exit code: the table in `README.md` says what each code means.
-4. Siftelo writes nothing. The report is printed to the screen only, and the demonstration files are unchanged.
+4. Exetav writes nothing. The report is printed to the screen only, and the demonstration files are unchanged.
 
 ### 4.1 Working tree: yes, no or unknown
 
@@ -95,19 +98,19 @@ In JSON, the same fact is `repository.dirty` being `null`, with `status_inspecte
 in `beta/JSON-REPORT-V3.md`.
 
 **Windows checkouts that converted line endings.** Git for Windows is commonly installed with `core.autocrlf=true`
-in its system configuration. Siftelo deliberately ignores system and global Git configuration, so it does not apply
+in its system configuration. Exetav deliberately ignores system and global Git configuration, so it does not apply
 that conversion. In a checkout that was converted from LF to CRLF, plain `git status` can report a clean tree while
-Siftelo lists the same files as modified (`dirty: yes`). Siftelo cannot tell this from a real edit, so it reports
+Exetav lists the same files as modified (`dirty: yes`). Exetav cannot tell this from a real edit, so it reports
 the files rather than hiding them. This is a conservative false positive, never a false "clean". To get the same
 answer on every machine, record the policy in the repository: commit a `.gitattributes` (for example
-`* text=auto eol=crlf`, or `eol=lf`), or set `core.autocrlf` in the repository's own `.git/config`. Siftelo reads
+`* text=auto eol=crlf`, or `eol=lf`), or set `core.autocrlf` in the repository's own `.git/config`. Exetav reads
 both. The state of Git's cached file information can also change the result for converted files, so run the same
 check twice with an unchanged tree before reading anything into a difference.
 
 ### 4.2 HEAD, Commit and SHA lines are current revision assertions
 
 A `HEAD:`, `Commit:` or `SHA:` line in the handoff (the three keys mean the same thing here) is a claim that the
-revision named is the current one. It is not a history record. Siftelo compares **every** such line with the
+revision named is the current one. It is not a history record. Exetav compares **every** such line with the
 repository's current HEAD, each on its own: a match gives `verified_metadata`, and a different HEAD gives `stale`.
 A value repeated on several lines is reported once. The order of the lines does not change the result.
 
@@ -116,11 +119,11 @@ An abbreviated SHA and a full SHA agree when one is a prefix of the other, so `H
 `Commit: 3f2a9c1d...` (the full value) are not in conflict.
 
 **Historical revisions are not read.** Only the exact keys above, at the start of a line outside a code block, are
-current-state assertions. Siftelo does not infer history from wording. A line such as `Previous HEAD: ...`,
+current-state assertions. Exetav does not infer history from wording. A line such as `Previous HEAD: ...`,
 `Base: ...` or "rolled back from `3f2a9c1`" is ordinary text and is not checked. If you want to record an earlier
 revision, write it in prose or in a code block, and do not use `HEAD:`, `Commit:` or `SHA:` for it: a list item
 `- Commit: <old sha>` is treated as a claim about the current revision and is reported as `stale`.
-Siftelo has no syntax for "historical revision" and does not add one in this release.
+Exetav has no syntax for "historical revision" and does not add one in this release.
 
 ### 4.2a Supported notation for `Branch:`, `HEAD:`, `Commit:` and `SHA:` (decorated metadata)
 
@@ -148,7 +151,7 @@ also gives one `unknown` warning that it was not read. Rewrite those lines in on
 
 **Not read, and not warned about:** a key in the middle of a sentence ("the **Branch:** `x` was deleted"),
 `Previous HEAD:`, other keys such as `Branch name:`, and anything inside a fenced or indented code block. This is
-not a general Markdown parser. The exact grammar is in the module docstring of `siftelo/handoff.py`.
+not a general Markdown parser. The exact grammar is in the module docstring of `exetav/handoff.py`.
 
 ### 4.3 Conflicting values
 
@@ -188,7 +191,7 @@ The first check of a handoff you have just written often exits **3** for reasons
 
 1. **The handoff is itself an untracked file.** The `working-tree` finding lists `??:handoff.md`, and (since SIF-DEV-010) says so. Do
    not commit the handoff to clear it: a commit moves HEAD, so a `HEAD:` line written before the commit becomes `stale`. Instead
-   list the names in `.git/info/exclude`, Git's local, never-committed ignore file (you edit it; Siftelo never writes it). In
+   list the names in `.git/info/exclude`, Git's local, never-committed ignore file (you edit it; Exetav never writes it). In
    PowerShell, in the repository root: `Add-Content .git\info\exclude "handoff.md"` and the same for `manifest.json`. A file Git
    already tracks is not affected by this.
 2. **No `Branch:` or `HEAD:` line.** Each missing line is an `unknown` finding with an example line to add.

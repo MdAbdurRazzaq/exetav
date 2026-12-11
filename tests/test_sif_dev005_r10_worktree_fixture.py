@@ -9,7 +9,7 @@ without a `gitdir` file as stale and deletes it at once.
 These tests do not depend on timing:
 
 * `TheBoundaryItself` checks `blocking_local_config` on real directory trees whose names contain glob characters,
-  with Git's own output replaced by an empty configuration, so only Siftelo's enumeration is under test. This is the
+  with Git's own output replaced by an empty configuration, so only Exetav's enumeration is under test. This is the
   security boundary, and it is unchanged by this milestone.
 * `FixtureStability` shows deterministically why the old fixture was unsafe and that the new one is not.
 """
@@ -27,7 +27,7 @@ from unittest import mock
 from helpers import (GIT_ID, add_linked_worktree_metadata, git, hermetic_git_env, head_of, make_repo, temp_dir,
                      write)
 
-from siftelo import gitinspect, preflight
+from exetav import gitinspect, preflight
 
 GLOB_NAMES = ["dir[x]", "dir[a-z]", "dir[!x]", "dir{a,b}", "dir#1", "dir!x", "dir[", "dir]", "[dir]"]
 
@@ -77,7 +77,7 @@ class FixtureStability(unittest.TestCase):
         return preflight.run_preflight(repo, "handoff.md")
 
     def test_git_prunes_a_worktree_entry_that_has_no_gitdir_file(self) -> None:
-        # Characterisation of Git itself (not of Siftelo): this is the old fixture's weakness.
+        # Characterisation of Git itself (not of Exetav): this is the old fixture's weakness.
         repo = make_repo(self.tmp, {"a.md": "a\n"})
         marker = write(repo, ".git/worktrees/w1/config.worktree", "[core]\n\tbare = false\n")
         self.assertTrue(marker.is_file())

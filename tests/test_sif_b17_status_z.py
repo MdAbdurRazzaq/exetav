@@ -36,10 +36,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-# `helpers` also puts ../src on sys.path, so it must be imported before `siftelo`.
+# `helpers` also puts ../src on sys.path, so it must be imported before `exetav`.
 from helpers import GIT_ID, exclude_from_status, git, head_of, hermetic_git_env, make_repo, temp_dir, write
-from siftelo import gitinspect, preflight
-from siftelo.report import to_json, to_markdown
+from exetav import gitinspect, preflight
+from exetav.report import to_json, to_markdown
 
 NO_PROTECT = ("-c", "core.protectNTFS=false", "-c", "core.protectHFS=false")
 
@@ -169,7 +169,7 @@ class RealGitNames(_Base):
         entries = raw_git(self.repo, "ls-files", "-z", "--", "docs").split(b"\x00")
         return sorted(e for e in entries if e.startswith(b"docs/caf"))
 
-    def test_siftelo_reports_exactly_the_names_git_reports(self) -> None:
+    def test_exetav_reports_exactly_the_names_git_reports(self) -> None:
         # SIF-DEV-005 R09. Independent oracle: the NUL-separated records of the raw `git status -z` bytes. It holds on
         # every platform, whether or not Git (or the file system) treats the two spellings as one name.
         entries = self._stage_both_spellings()
@@ -202,7 +202,7 @@ class RealGitNames(_Base):
 
     def test_names_staged_through_arguments_are_reported_as_git_stored_them(self) -> None:
         # What a command-line argument becomes is Git's decision (core.precomposeunicode on macOS); whatever Git
-        # stored, Siftelo reports it unchanged. This test makes no claim about how many entries result.
+        # stored, Exetav reports it unchanged. This test makes no claim about how many entries result.
         blob = git(self.repo, "rev-parse", "HEAD:docs/keep.txt")
         stage_index_only(self.repo, self.COMPOSED, blob)
         stage_index_only(self.repo, self.DECOMPOSED, blob)

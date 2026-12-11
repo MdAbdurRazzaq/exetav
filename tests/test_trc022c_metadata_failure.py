@@ -23,10 +23,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-# `helpers` also puts ../src on sys.path, so it must be imported before `siftelo`.
+# `helpers` also puts ../src on sys.path, so it must be imported before `exetav`.
 from helpers import exclude_from_status, head_of, make_repo, temp_dir, write
-from siftelo import cli, gitinspect, preflight
-from siftelo.report import to_json, to_markdown
+from exetav import cli, gitinspect, preflight
+from exetav.report import to_json, to_markdown
 
 STOPPED_AFTER_METADATA = ("--verify", "symbolic-ref", "config", "status")
 FAILURES = ("exited with 128", "command timed out after 10s", "output exceeded 262144 bytes",

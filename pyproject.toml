@@ -7,9 +7,9 @@ requires = ["setuptools>=84.1.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "siftelo"
-version = "0.3.0rc1"
-description = "Siftelo: clarity before action. A read-only preflight that checks whether an agent handoff still matches its Git repository. Not a sandbox for untrusted repositories."
+name = "exetav"
+version = "0.3.0"
+description = "Exetav: Ground your next move. A lightweight, deterministic, local-first, read-only preflight that checks a Markdown AI-agent handoff against Git repository evidence. Not a sandbox for untrusted repositories."
 readme = "README.md"
 # SPDX expression (PEP 639). The copyright notice is in NOTICE (Copyright 2026 Marsh).
 license = "Apache-2.0"
@@ -23,14 +23,15 @@ requires-python = ">=3.11"
 dependencies = []  # standard library only
 
 [project.urls]
-# Public repository links only; no personal contact details (SIF-DEV-003).
+# Public repository links only; no personal contact details (SIF-DEV-003). These point at the repository that is live
+# today (MdAbdurRazzaq/siftelo). They change only when the repository migration is authorised (EXE-DEV-011).
 Homepage = "https://github.com/MdAbdurRazzaq/siftelo"
 Source = "https://github.com/MdAbdurRazzaq/siftelo"
 Issues = "https://github.com/MdAbdurRazzaq/siftelo/issues"
 Security = "https://github.com/MdAbdurRazzaq/siftelo/blob/main/SECURITY.md"
 
 [project.scripts]
-siftelo = "siftelo.cli:main"
+exetav = "exetav.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -348,6 +348,8 @@ def b17_expected_message(doc: Mapping) -> str:
 
 # ----------------------------------------------------------------------------------------------- markdown
 
+LEGACY_TITLE = "# Siftelo Handoff Preflight"
+NEW_TITLE = "# Exetav Handoff Preflight"
 _HEADER = re.compile(r"^- \*\*\[([a-z_]+)\]\*\* \(([a-z_]+)\) (.*)$")
 _PLAIN = re.compile(r"^[ -~]*$")
 
@@ -456,6 +458,13 @@ def markdown_remainder(markdown: str, skip_keys: set, doc: Mapping) -> list:
 
 # ------------------------------------------------------------------------------------------------ compare
 
+def _identity_normalised(run: Run) -> Run:
+    """The v0.2.0 Markdown title line carries the old product name; rewrite exactly that line to the Exetav name."""
+    if run.stdout.startswith(LEGACY_TITLE + chr(10)):
+        return Run(run.code, NEW_TITLE + run.stdout[len(LEGACY_TITLE):], run.stderr)
+    return run
+
+
 def compare_case(name: str, categories, runs: Mapping, *, next_steps: Mapping | None = None,
                  require_change: bool = True) -> Verdict:
     """Compare base and new for one case. `runs[(version, format)]` is a `Run`."""
@@ -479,7 +488,8 @@ def compare_case(name: str, categories, runs: Mapping, *, next_steps: Mapping | 
         if runs[("base", fmt)].stderr != runs[("new", fmt)].stderr:
             bad.append(f"stderr differs for the {fmt} format: {runs[('base', fmt)].stderr!r} -> "
                        f"{runs[('new', fmt)].stderr!r}")
-    same = {fmt: runs[("base", fmt)] == runs[("new", fmt)] for fmt in FORMATS}
+    # EXE-DEV-011: the declared title rename (see below) is not a difference for this equality test.
+    same = {fmt: _identity_normalised(runs[("base", fmt)]) == runs[("new", fmt)] for fmt in FORMATS}
     if all(same.values()):
         v.identical = True
         if cats:
@@ -580,6 +590,11 @@ def compare_case(name: str, categories, runs: Mapping, *, next_steps: Mapping | 
 
     # Markdown: agrees with its own JSON, and is otherwise identical.
     md_b, md_n = runs[("base", "markdown")].stdout, runs[("new", "markdown")].stdout
+    # EXE-DEV-011 declared identity change: the Markdown title line carries the product name. v0.2.0 prints
+    # "# Siftelo Handoff Preflight", the Exetav source prints "# Exetav Handoff Preflight". Only that first line,
+    # and only that exact rename, is normalised; every other difference is still reported.
+    if md_b.startswith(LEGACY_TITLE + "\n"):
+        md_b = NEW_TITLE + md_b[len(LEGACY_TITLE):]
     bad += check_markdown_matches_json(md_b, bj, "base markdown", next_steps)
     bad += check_markdown_matches_json(md_n, nj, "new markdown", next_steps)
     if md_b != md_n:

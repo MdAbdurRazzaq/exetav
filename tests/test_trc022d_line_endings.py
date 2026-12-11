@@ -2,9 +2,9 @@
 
 Finding (reproduced with synthetic repositories, Git for Windows 2.52.0, whose system config sets
 `core.autocrlf=true`): after a checkout that converted LF to CRLF, plain `git status` reports a clean tree
-while Siftelo's isolated Git, which ignores system and global config, can report the same files as modified.
+while Exetav's isolated Git, which ignores system and global config, can report the same files as modified.
 Git compares content, after conversion, only when an index entry has no usable cached stat data (a fresh
-checkout, a touched file). Siftelo cannot see the conversion policy that produced the checkout, so it cannot
+checkout, a touched file). Exetav cannot see the conversion policy that produced the checkout, so it cannot
 tell checkout conversion from a real edit.
 
 Decision (TRC-022D): no code change to the working-tree result. The conservative result (changed files are
@@ -28,10 +28,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-# `helpers` also puts ../src on sys.path, so it must be imported before `siftelo`.
+# `helpers` also puts ../src on sys.path, so it must be imported before `exetav`.
 from helpers import exclude_from_status, git, head_of, make_repo, temp_dir, write
-from siftelo import gitinspect, preflight
-from siftelo.report import to_json, to_markdown
+from exetav import gitinspect, preflight
+from exetav.report import to_json, to_markdown
 
 HOSTILE_GLOBAL = "[core]\n\tautocrlf = true\n\tsafecrlf = false\n[user]\n\tname = Ambient\n\temail = ambient@example.invalid\n"
 
@@ -116,7 +116,7 @@ class _Base(unittest.TestCase):
         return git(repo, "-c", f"core.autocrlf={autocrlf}", "--no-optional-locks", "status",
                    "--porcelain=v1", "--untracked-files=all")
 
-    def _siftelo(self, repo: Path) -> preflight.PreflightReport:
+    def _exetav(self, repo: Path) -> preflight.PreflightReport:
         report = preflight.run_preflight(repo, "handoff.md")
         self.assertEqual(report.errors, [])
         json.loads(to_json(report))  # valid JSON
@@ -133,7 +133,7 @@ class CheckoutConversion(_Base):
         clone = self._clone("crlf", "true")
         self.assertEqual(_eol(clone)["a.txt"], ("lf", "crlf"))
         self.assertEqual(self._ordinary(clone, "true"), "", "ordinary Git, with its policy, sees a clean tree")
-        report = self._siftelo(clone)
+        report = self._exetav(clone)
         self.assertIs(report.repository["status_inspected"], True)
         self.assertIs(report.repository["dirty"], True)
         self.assertEqual(self._paths(report), ["a.txt", "b.txt"])
@@ -144,7 +144,7 @@ class CheckoutConversion(_Base):
         clone = self._clone("lf", "false")
         self.assertEqual(_eol(clone)["a.txt"], ("lf", "lf"))
         self.assertEqual(self._ordinary(clone, "false"), "")
-        report = self._siftelo(clone)
+        report = self._exetav(clone)
         self.assertIs(report.repository["dirty"], False)
         self.assertEqual(report.exit_code(), 0)
 
@@ -154,7 +154,7 @@ class CheckoutConversion(_Base):
         ordinary = self._ordinary(clone, "true")
         self.assertIn("a.txt", ordinary)
         self.assertNotIn("b.txt", ordinary)
-        report = self._siftelo(clone)
+        report = self._exetav(clone)
         self.assertIn("a.txt", self._paths(report))
         self.assertIs(report.repository["dirty"], True)
 
@@ -162,22 +162,22 @@ class CheckoutConversion(_Base):
         clone = self._clone("lf", "false")
         (clone / "a.txt").write_bytes(b"one\r\ntwo\r\n")
         self.assertIn("a.txt", self._ordinary(clone, "false"))
-        report = self._siftelo(clone)
+        report = self._exetav(clone)
         self.assertEqual(self._paths(report), ["a.txt"])
         self.assertIs(report.repository["dirty"], True)
 
     def test_mixed_line_endings_with_a_content_change_is_dirty(self) -> None:
         clone = self._clone("crlf", "true")
         (clone / "b.txt").write_bytes(b"x\r\nchanged\n")
-        report = self._siftelo(clone)
+        report = self._exetav(clone)
         self.assertIn("b.txt", self._paths(report))
 
     def test_result_does_not_depend_on_the_index_refresh_state_for_a_genuine_edit(self) -> None:
         clone = self._clone("lf", "false")
         write(clone, "a.txt", "different\n")
-        before = self._paths(self._siftelo(clone))
+        before = self._paths(self._exetav(clone))
         git(clone, "-c", "core.autocrlf=false", "status", "--porcelain")  # ordinary Git refreshes the index
-        after = self._paths(self._siftelo(clone))
+        after = self._paths(self._exetav(clone))
         self.assertEqual(before, ["a.txt"])
         self.assertEqual(after, ["a.txt"])
 
@@ -188,7 +188,7 @@ class RepositoryLocalPolicyIsHonoured(_Base):
     def test_local_autocrlf_true_makes_a_converted_checkout_clean(self) -> None:
         clone = self._clone("crlf", "true")
         git(clone, "config", "--local", "core.autocrlf", "true")
-        report = self._siftelo(clone)
+        report = self._exetav(clone)
         self.assertIs(report.repository["status_inspected"], True)
         self.assertIs(report.repository["dirty"], False)
         self.assertEqual(report.exit_code(), 0)
@@ -197,7 +197,7 @@ class RepositoryLocalPolicyIsHonoured(_Base):
         clone = self._clone("crlf", "true")
         git(clone, "config", "--local", "core.autocrlf", "true")
         write(clone, "a.txt", "one\nCHANGED\n")
-        report = self._siftelo(clone)
+        report = self._exetav(clone)
         self.assertEqual(self._paths(report), ["a.txt"])
 
     def test_gitattributes_eol_gives_the_same_answer_on_every_machine(self) -> None:
@@ -206,11 +206,11 @@ class RepositoryLocalPolicyIsHonoured(_Base):
         clone = self._clone("attr", "false", origin)  # no conversion policy of any kind from config
         self.assertEqual(_eol(clone)["a.txt"], ("lf", "crlf"))
         self.assertEqual(self._ordinary(clone, "false"), "")
-        report = self._siftelo(clone)
+        report = self._exetav(clone)
         self.assertIs(report.repository["dirty"], False)
         # And a genuine edit still shows.
         write(clone, "a.txt", "one\nCHANGED\n")
-        self.assertEqual(self._paths(self._siftelo(clone)), ["a.txt"])
+        self.assertEqual(self._paths(self._exetav(clone)), ["a.txt"])
 
 
 class AmbientConfigIsNotRestored(_Base):
@@ -218,9 +218,9 @@ class AmbientConfigIsNotRestored(_Base):
         clone = self._clone("crlf", "true")
         cfg = self.tmp / "hostile-gitconfig"
         cfg.write_text(HOSTILE_GLOBAL, encoding="utf-8", newline="\n")
-        baseline = self._paths(self._siftelo(clone))
+        baseline = self._paths(self._exetav(clone))
         with mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(cfg), "GIT_CONFIG_NOSYSTEM": "0"}):
-            hostile = self._paths(self._siftelo(clone))
+            hostile = self._paths(self._exetav(clone))
         self.assertEqual(baseline, ["a.txt", "b.txt"])
         self.assertEqual(hostile, baseline, "ambient global config must never be consulted")
 
@@ -240,7 +240,7 @@ class AmbientConfigIsNotRestored(_Base):
             return real(argv, **kwargs)
 
         with mock.patch.object(gitinspect, "run_bounded", side_effect=spy):
-            self._siftelo(clone)
+            self._exetav(clone)
         self.assertTrue(argvs)
         for argv in argvs:
             self.assertFalse([a for a in argv if "crlf" in a.lower() or a == "--renormalize"], argv)
@@ -249,7 +249,7 @@ class AmbientConfigIsNotRestored(_Base):
         clone = self._clone("crlf", "true")
         git(clone, "config", "--local", "core.autocrlf", "true")
         git(clone, "config", "--local", "filter.synthetic.clean", "synthetic-never-run")
-        report = self._siftelo(clone)
+        report = self._exetav(clone)
         self.assertIs(report.repository["status_inspected"], False)
         self.assertIs(report.repository["dirty"], None)
         self.assertIn("filter.synthetic.clean", report.repository["status_skip_reason"])

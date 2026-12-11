@@ -14,6 +14,7 @@ import unicodedata
 
 from .preflight import PreflightReport
 
+# Machine-readable identifier. Deliberately unchanged by the Exetav rename (EXE-DEV-011): existing consumers match on it.
 SCHEMA = "siftelo/preflight-report"
 # Version 3 (TRC-022B): `repository.dirty` is tri-state. Migration notes: beta/JSON-REPORT-V3.md.
 SCHEMA_VERSION = 3
@@ -206,7 +207,7 @@ def to_json(report: PreflightReport) -> str:
 
 def to_markdown(report: PreflightReport) -> str:
     lines: list[str] = []
-    lines.append("# Siftelo Handoff Preflight")
+    lines.append("# Exetav Handoff Preflight")
     lines.append("")
     lines.append(f"- Project root: `{safe_text(report.project_root, code=True)}`")
     lines.append(f"- Handoff: `{safe_text(report.handoff, code=True)}`")

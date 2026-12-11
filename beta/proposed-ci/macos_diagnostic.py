@@ -9,8 +9,8 @@ global configuration switched off.
                                                  [--race-runs 10] [--deadline 420]
 
 Result (last line, and exit status):
-    DIAGNOSTIC RESULT: CONCLUSIVE   exit 0  every required measurement was made and no finding about Siftelo was observed
-    DIAGNOSTIC RESULT: FINDING      exit 1  a measurement shows Siftelo (candidate) doing something it must not do
+    DIAGNOSTIC RESULT: CONCLUSIVE   exit 0  every required measurement was made and no finding about Exetav was observed
+    DIAGNOSTIC RESULT: FINDING      exit 1  a measurement shows Exetav (candidate) doing something it must not do
     DIAGNOSTIC RESULT: INCONCLUSIVE exit 2  a required measurement could not be made (error, time limit, unexpected output)
 INCONCLUSIVE and FINDING win over CONCLUSIVE; a measurement error is never reported as success.
 
@@ -20,7 +20,7 @@ R09  Does Git store ONE or TWO index entries for a composed (U+00E9) and a decom
      name reaches Git (a) as an `update-index --cacheinfo` ARGUMENT (the method of the original test that failed on
      macOS), (b) on stdin through `update-index -z --index-info`, (c) from real working-tree files through `git add`,
      each with core.precomposeunicode true, false and as Git defaults it? What bytes do `ls-files -z` and
-     `status --porcelain=v1 -z` print, and does Siftelo's `_parse_status_z` return exactly them?
+     `status --porcelain=v1 -z` print, and does Exetav's `_parse_status_z` return exactly them?
 R10  With a genuine linked-worktree fixture holding a `config.worktree`, does the candidate (and the supported v0.2.0
      baseline) refuse to run `git status`? Recorded: fixture presence and metadata paths before and after, the Git
      commands each product ran (trace2), and `status_inspected`. A hand-made, gitdir-less entry (the old fixture) is
@@ -164,7 +164,7 @@ def classify(entries: list[bytes]) -> str:
 
 def parse_ours(candidate_src: Path, data: bytes) -> list[str]:
     sys.path.insert(0, str(candidate_src))
-    from siftelo import gitinspect  # type: ignore
+    from exetav import gitinspect  # type: ignore
     return sorted(f.path for f in gitinspect._parse_status_z(data))
 
 
@@ -197,7 +197,7 @@ def r09(base: Path, candidate_src: Path) -> None:
                 RUN.say(f"[{label}] ls-files -z hex", [hexs(e) for e in entries])
                 RUN.say(f"[{label}] status -z hex", hexs(raw))
                 RUN.say(f"[{label}] index", verdict)
-                RUN.say(f"[{label}] Siftelo parser returns exactly Git's names", same)
+                RUN.say(f"[{label}] Exetav parser returns exactly Git's names", same)
                 if not same:
                     RUN.findings.append(f"R09 [{label}]: _parse_status_z returned {ours!r}, Git's raw bytes name {git_names!r}")
                 if not git_names:
@@ -255,14 +255,14 @@ def run_product(src: Path, repo: Path, work: Path) -> dict:
     if SHIM_SUPPORTED:
         shim = make_shim(work / "shim", log)
         env["PATH"] = str(shim) + os.pathsep + env.get("PATH", "")
-    done = proc([sys.executable, "-m", "siftelo", "--project-root", str(repo), "--handoff", "handoff.md",
+    done = proc([sys.executable, "-m", "exetav", "--project-root", str(repo), "--handoff", "handoff.md",
                  "--format", "json"], env=env, check=False)
     if done.returncode not in (0, 1, 3):
-        raise Inconclusive(f"siftelo exit {done.returncode}: {done.stderr.decode('utf-8', 'replace')[:300]}")
+        raise Inconclusive(f"exetav exit {done.returncode}: {done.stderr.decode('utf-8', 'replace')[:300]}")
     try:
         repo_part = json.loads(done.stdout.decode("utf-8"))["repository"]
     except (ValueError, KeyError) as exc:
-        raise Inconclusive(f"siftelo output is not the expected JSON: {exc}") from exc
+        raise Inconclusive(f"exetav output is not the expected JSON: {exc}") from exc
     calls = None
     if SHIM_SUPPORTED:
         if not log.is_file():
@@ -381,7 +381,7 @@ def main() -> int:
         products["baseline-v0.2.0"] = args.baseline_src.resolve()
     try:
         environment()
-        with tempfile.TemporaryDirectory(prefix="siftelo-diag-") as t:
+        with tempfile.TemporaryDirectory(prefix="exetav-diag-") as t:
             base = Path(t)
             for step in (lambda: r09(base, candidate), lambda: r10_genuine(base, products),
                          lambda: r10_control(base, candidate, runs)):

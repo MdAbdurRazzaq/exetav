@@ -1,11 +1,11 @@
-"""CI driver for Siftelo. Run by .github/workflows/ci-manual-validation.yml (manual trigger only).
+"""CI driver for Exetav. Run by .github/workflows/ci-manual-validation.yml (manual trigger only).
 
 It is run by that workflow, and can also be run locally. It is written to behave the same on Windows, Linux and
 macOS:
 
 - every external command is a list of arguments run without a shell;
 - every path is built with pathlib and every Python call uses sys.executable;
-- each Siftelo command and demo builder has an expected exit code, and any other code fails the job;
+- each Exetav command and demo builder has an expected exit code, and any other code fails the job;
 - nothing is downloaded: the wheel is installed with --no-index, and the build uses the setuptools that is
   already installed (the workflow installs a pinned version first; see beta/CI-PLAN.md and
   beta/BUILD-PROCEDURE.md).
@@ -48,7 +48,7 @@ import venv
 import zipfile
 from pathlib import Path
 
-NAME = "siftelo"
+NAME = "exetav"  # the distribution name, the importable package and the console command; nothing named `siftelo` is shipped
 REPO = Path(__file__).resolve().parents[2]
 
 
@@ -64,7 +64,7 @@ TIMEOUT_SECONDS = 900          # any single command except a test run
 TEST_TIMEOUT_SECONDS = 3600    # one full unittest run (about 15 minutes on a busy Windows 11 machine)
 DIFFERENTIAL_TIMEOUT_SECONDS = 3600
 
-# PEP 440 canonical form, restricted to what Siftelo may publish (final, aN, bN, rcN, .postN, .devN).
+# PEP 440 canonical form, restricted to what Exetav may publish (final, aN, bN, rcN, .postN, .devN).
 CANONICAL_VERSION = re.compile(r"^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*))*((a|b|rc)(0|[1-9][0-9]*))?"
                                r"(\.post(0|[1-9][0-9]*))?(\.dev(0|[1-9][0-9]*))?$")
 
@@ -408,8 +408,8 @@ def check_wheel_contents(wheel: Path, repo: Path) -> dict:
     if problems:
         raise CheckFailed(f"wheel METADATA: {problems}")
     entry = members[f"{dist_info}/entry_points.txt"].decode("utf-8")
-    if "siftelo = siftelo.cli:main" not in entry:
-        raise CheckFailed("wheel entry point is not siftelo = siftelo.cli:main")
+    if [l for l in entry.splitlines() if l.strip()] != ["[console_scripts]", "exetav = exetav.cli:main"]:
+        raise CheckFailed(f"wheel entry points must be exactly exetav = exetav.cli:main, found {entry!r}")
     if members[f"{dist_info}/licenses/LICENSE"] != (repo / "LICENSE").read_bytes().replace(b"\r\n", b"\n"):
         raise CheckFailed("wheel LICENSE differs from the repository LICENSE")
     scan = scan_text("wheel", members)
@@ -445,8 +445,8 @@ def check_sdist_contents(sdist: Path, repo: Path) -> dict:
             if member.isfile():
                 members[member.name] = tf.extractfile(member).read()
     required = ["LICENSE", "NOTICE", "SECURITY.md", "CONTRIBUTING.md", "README.md", "pyproject.toml", "PKG-INFO",
-                "examples/build_demo.py", "examples/deployment-evidence/build_example.py", "src/siftelo/cli.py",
-                "tests/helpers.py", "beta/START-HERE-SIFTELO.md"]
+                "examples/build_demo.py", "examples/deployment-evidence/build_example.py", "src/exetav/cli.py",
+                "tests/helpers.py", "beta/START-HERE-EXETAV.md", "beta/START-HERE-SIFTELO.md", "beta/MIGRATING-FROM-SIFTELO.md"]
     missing = [n for n in required if f"{root}/{n}" not in names]
     if missing:
         raise CheckFailed(f"sdist lacks {missing}")
@@ -475,13 +475,13 @@ def extract_sdist(sdist: Path, dest: Path) -> Path:
     return roots[0]
 
 
-def venv_paths(venv_dir: Path) -> tuple[Path, Path]:
+def venv_paths(venv_dir: Path, command: str = NAME) -> tuple[Path, Path]:
     if os.name == "nt":
-        return venv_dir / "Scripts" / "python.exe", venv_dir / "Scripts" / f"{NAME}.exe"
-    return venv_dir / "bin" / "python", venv_dir / "bin" / NAME
+        return venv_dir / "Scripts" / "python.exe", venv_dir / "Scripts" / f"{command}.exe"
+    return venv_dir / "bin" / "python", venv_dir / "bin" / command
 
 
-def check_demos(sdist_root: Path, work: Path, artifacts: Path, siftelo_cmd: Path) -> None:
+def check_demos(sdist_root: Path, work: Path, artifacts: Path, exetav_cmd: Path) -> None:
     demo_builder = sdist_root / "examples" / "build_demo.py"
     ok_dir = work / "demo-ok"
     stale_dir = work / "demo-stale"
@@ -493,8 +493,8 @@ def check_demos(sdist_root: Path, work: Path, artifacts: Path, siftelo_cmd: Path
             for fmt in ("markdown", "json"):
                 example_dir = root / example
                 proc = run(
-                    f"siftelo {example} {variant} {fmt}",
-                    [str(siftelo_cmd), "--project-root", str(example_dir), "--handoff", "handoff.md",
+                    f"exetav {example} {variant} {fmt}",
+                    [str(exetav_cmd), "--project-root", str(example_dir), "--handoff", "handoff.md",
                      "--manifest", "manifest.json", "--format", fmt],
                     expect=expect,
                 )
@@ -509,8 +509,8 @@ def check_demos(sdist_root: Path, work: Path, artifacts: Path, siftelo_cmd: Path
         run(f"deployment-evidence builder, {variant}", [sys.executable, str(builder), str(target), *extra])
         for fmt in ("markdown", "json"):
             proc = run(
-                f"siftelo deployment-evidence {variant} {fmt}",
-                [str(siftelo_cmd), "--project-root", str(target / "deployment-evidence"), "--handoff", "handoff.md",
+                f"exetav deployment-evidence {variant} {fmt}",
+                [str(exetav_cmd), "--project-root", str(target / "deployment-evidence"), "--handoff", "handoff.md",
                  "--manifest", "manifest.json", "--format", fmt],
                 expect=expect,
             )
@@ -518,8 +518,8 @@ def check_demos(sdist_root: Path, work: Path, artifacts: Path, siftelo_cmd: Path
             (artifacts / f"demo-deployment-evidence-{variant}.{ext}").write_text(proc.stdout, encoding="utf-8",
                                                                                    newline="\n")
     # The demonstrations must not be able to leave the example directories: `template` is also exercised.
-    run("siftelo template", [str(siftelo_cmd), "template"], expect=0)
-    run("siftelo usage error", [str(siftelo_cmd), "--no-such-option"], expect=2)
+    run("exetav template", [str(exetav_cmd), "template"], expect=0)
+    run("exetav usage error", [str(exetav_cmd), "--no-such-option"], expect=2)
 
 
 def run_differential(sdist_root: Path, baseline_src: Path, work: Path, artifacts: Path) -> dict:
@@ -567,7 +567,7 @@ def case_insensitive_directory(directory: Path) -> bool:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Siftelo CI driver.")
+    parser = argparse.ArgumentParser(description="Exetav CI driver.")
     parser.add_argument("--artifacts", required=True, type=Path,
                         help="new or empty directory that receives the distributions and reports")
     parser.add_argument("--source-date-epoch", default=None,
@@ -645,7 +645,7 @@ def run_all(args: argparse.Namespace, artifacts: Path) -> int:
     log(f"ok   build time (SOURCE_DATE_EPOCH): {epoch}")
     REPORT["source_date_epoch"] = epoch
 
-    with tempfile.TemporaryDirectory(prefix="siftelo-ci-") as tmp_name:
+    with tempfile.TemporaryDirectory(prefix="exetav-ci-") as tmp_name:
         work = Path(tmp_name)
 
         # Two clean-copy builds: the wheel must reproduce, the sdist is compared at three levels.
@@ -702,22 +702,25 @@ def run_all(args: argparse.Namespace, artifacts: Path) -> int:
         # Offline install into a fresh virtual environment.
         venv_dir = work / "venv"
         venv.EnvBuilder(with_pip=True, clear=True).create(str(venv_dir))
-        venv_py, siftelo_cmd = venv_paths(venv_dir)
+        venv_py, exetav_cmd = venv_paths(venv_dir)
         run("offline install of the wheel", [str(venv_py), "-m", "pip", "install", "--no-index", "--no-deps",
                                               str(wheel_a)])
         listing = json.loads(run("pip list", [str(venv_py), "-m", "pip", "list", "--format=json"]).stdout)
         freeze = sorted(f"{p['name']}=={p['version']}" for p in listing if p["name"].lower() not in {"pip", "setuptools"})
         if freeze != [f"{NAME}=={VERSION}"]:
             raise CheckFailed(f"the clean environment should hold only {NAME}=={VERSION}, found {freeze}")
-        version = run("siftelo --version", [str(siftelo_cmd), "--version"]).stdout.strip()
+        version = run("exetav --version", [str(exetav_cmd), "--version"]).stdout.strip()
         if version != f"{NAME} {VERSION}":
             raise CheckFailed(f"unexpected version output: {version!r}")
-        run("siftelo --help", [str(siftelo_cmd), "--help"])
-        run("python -m siftelo --version", [str(venv_py), "-m", "siftelo", "--version"])
+        run("exetav --help", [str(exetav_cmd), "--help"])
+        run("python -m exetav --version", [str(venv_py), "-m", "exetav", "--version"])
+        run("python -m siftelo is intentionally absent", [str(venv_py), "-m", "siftelo", "--version"], expect=1)
+        if (venv_py.parent / ("siftelo.exe" if os.name == "nt" else "siftelo")).exists():
+            raise CheckFailed("the wheel must not install a siftelo console script")
         REPORT["install"] = {"installed_distributions": freeze, "version_output": version}
 
         # Demonstrations run from the extracted sdist, the same files a package user receives.
-        check_demos(sdist_root, work, artifacts, siftelo_cmd)
+        check_demos(sdist_root, work, artifacts, exetav_cmd)
 
         if args.baseline_src is not None:
             REPORT["differential"] = run_differential(sdist_root, args.baseline_src.resolve(), work, artifacts)

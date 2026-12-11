@@ -4,7 +4,7 @@ Windows tools commonly write a UTF-8 byte-order mark (Windows PowerShell 5.1 ``-
 (Windows PowerShell 5.1 ``>`` and ``Out-File``). Silently misreading such a file is worse than refusing it, so:
 
 * a leading UTF-8 byte-order mark is removed (it is an encoding signature, not text);
-* UTF-16 or UTF-32 text (a byte-order mark, or NUL bytes, which UTF-8 text does not contain) is not read at all;
+* UTF-16 or UTF-32 text (a byte-order mark, or NUL bytes: NUL is representable in UTF-8, but the input policy rejects it) is not read at all;
 * nothing else is guessed: any other file is decoded as strict UTF-8.
 
 Pure functions; no file access, no subprocess, no network.
