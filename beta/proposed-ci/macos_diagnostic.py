@@ -249,20 +249,29 @@ def metadata_listing(repo: Path) -> list[str]:
     return sorted(p.relative_to(root).as_posix() + ("/" if p.is_dir() else "") for p in root.rglob("*"))
 
 
+def package_of(src: Path) -> str:
+    """Select the entry point of this source tree, not of the other product."""
+    packages = [name for name in ("exetav", "siftelo") if (src / name).is_dir()]
+    if len(packages) != 1 or not (src / packages[0] / "__main__.py").is_file():
+        raise Inconclusive("source must contain exactly one of exetav or siftelo with __main__.py")
+    return packages[0]
+
+
 def run_product(src: Path, repo: Path, work: Path) -> dict:
+    package = package_of(src)
     env = dict(BASE_ENV, PYTHONPATH=str(src), PYTHONDONTWRITEBYTECODE="1")
     log = work / "git-calls.log"
     if SHIM_SUPPORTED:
         shim = make_shim(work / "shim", log)
         env["PATH"] = str(shim) + os.pathsep + env.get("PATH", "")
-    done = proc([sys.executable, "-m", "exetav", "--project-root", str(repo), "--handoff", "handoff.md",
+    done = proc([sys.executable, "-m", package, "--project-root", str(repo), "--handoff", "handoff.md",
                  "--format", "json"], env=env, check=False)
     if done.returncode not in (0, 1, 3):
-        raise Inconclusive(f"exetav exit {done.returncode}: {done.stderr.decode('utf-8', 'replace')[:300]}")
+        raise Inconclusive(f"{package} exit {done.returncode}: {done.stderr.decode('utf-8', 'replace')[:300]}")
     try:
         repo_part = json.loads(done.stdout.decode("utf-8"))["repository"]
     except (ValueError, KeyError) as exc:
-        raise Inconclusive(f"exetav output is not the expected JSON: {exc}") from exc
+        raise Inconclusive(f"{package} output is not the expected JSON: {exc}") from exc
     calls = None
     if SHIM_SUPPORTED:
         if not log.is_file():

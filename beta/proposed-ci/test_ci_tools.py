@@ -618,6 +618,42 @@ class MacosDiagnostic(unittest.TestCase):
         self.assertIn("DIAGNOSTIC RESULT: INCONCLUSIVE", done.stdout)
         self.assertNotIn("DIAGNOSTIC RESULT: CONCLUSIVE", done.stdout)
 
+    def test_candidate_and_legacy_baseline_are_both_measured(self) -> None:
+        # A synthetic legacy namespace, not the released v0.2.0 source. The hosted
+        # diagnostic supplies the actual historical baseline separately.
+        with tempfile.TemporaryDirectory() as t:
+            src = Path(t) / "src"
+            package = src / "siftelo"
+            shutil.copytree(REPO / "src" / "exetav", package, ignore=shutil.ignore_patterns("__pycache__"))
+            entry = package / "__main__.py"
+            entry.write_text(entry.read_text(encoding="utf-8").replace("from exetav.cli", "from siftelo.cli"),
+                             encoding="utf-8")
+            done = self.run_script("--candidate-src", str(REPO / "src"), "--baseline-src", str(src),
+                                   "--race-runs", "1")
+        self.assertEqual(done.returncode, 0, done.stdout[-2500:] + done.stderr[-500:])
+        facts = json.loads(next(line.removeprefix("DIAGNOSTIC-FACTS ") for line in done.stdout.splitlines()
+                                if line.startswith("DIAGNOSTIC-FACTS ")))
+        self.assertNotIn("baseline_differs", facts)
+        self.assertEqual(set(facts["r10_genuine"]), {"candidate", "baseline-v0.2.0"})
+        for result in facts["r10_genuine"].values():
+            self.assertTrue(result["before"]["marker_present"])
+            self.assertTrue(result["after"]["marker_present"])
+            self.assertIs(result["status_inspected"], False)
+            self.assertEqual(result["exit"], 3)
+            self.assertIn("config.worktree", result["status_skip_reason"])
+            if os.name == "posix":
+                self.assertEqual(result["git_status_commands"], 0)
+
+    def test_ambiguous_source_namespace_is_inconclusive(self) -> None:
+        import macos_diagnostic as md
+        with tempfile.TemporaryDirectory() as t:
+            src = Path(t)
+            for name in ("siftelo", "exetav"):
+                (src / name).mkdir()
+                (src / name / "__main__.py").write_text("raise AssertionError('must not run')\n", encoding="utf-8")
+            with self.assertRaisesRegex(md.Inconclusive, "exactly one"):
+                md.package_of(src)
+
     def test_a_missing_git_is_inconclusive(self) -> None:
         with tempfile.TemporaryDirectory() as t:
             env = dict(os.environ, PATH=t)
