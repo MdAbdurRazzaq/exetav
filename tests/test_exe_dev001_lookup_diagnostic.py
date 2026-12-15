@@ -126,12 +126,11 @@ class NestedHandoffLink(_Base):
         report = self._check(["[a](docs/nope.txt)"], handoff_rel="handoff.md")
         self.assertEqual(self._one(report, "docs/nope.txt").suggestion, GENERIC + link_note("docs/nope.txt"))
 
-    def test_backslash_separators_are_shown_with_forward_slashes(self) -> None:
-        report = self._check(["[a](evidence\\nope.txt)", "`evidence\\nope2.txt`"])
+    def test_markdown_link_backslashes_are_separators_on_every_platform(self) -> None:
+        # A Markdown link is normalised by `_link_relative` (backslash -> "/") before any lookup, on every platform.
+        report = self._check(["[a](evidence\\nope.txt)"])
         self.assertEqual(self._one(report, "evidence\\nope.txt").suggestion,
                          GENERIC + link_note(".handoff/evidence/nope.txt"))
-        self.assertEqual(self._one(report, "evidence\\nope2.txt").suggestion,
-                         GENERIC + code_note("evidence/nope2.txt"))
 
     def test_unicode_names_are_shown_as_written(self) -> None:
         report = self._check(["[a](../évidence/résumé.txt)", "`évidence/日本語.txt`"],
@@ -298,7 +297,7 @@ class Helper(unittest.TestCase):
         note = preflight._lookup_note
         self.assertEqual(note("link", ".handoff/evidence/a.txt"), link_note(".handoff/evidence/a.txt"))
         self.assertEqual(note("evidence_path", "./a//b.txt"), code_note("a/b.txt"))
-        self.assertEqual(note("evidence_path", "a\\b.txt"), code_note("a/b.txt"))
+        self.assertEqual(note("link", "a/b.txt"), link_note("a/b.txt"))
         for unsafe in ("", ".", "/abs.txt", "../x", "a/../../x", "x" * 201):
             with self.subTest(unsafe=unsafe[:20]):
                 self.assertEqual(note("link", unsafe), "")
@@ -313,6 +312,116 @@ class Helper(unittest.TestCase):
                 mock.patch("os.scandir", boom), mock.patch("os.path.realpath", boom), \
                 mock.patch.object(pathlib.Path, "exists", boom), mock.patch("builtins.open", boom):
             self.assertIn("Looked for 'a/b.txt'", preflight._lookup_note("link", "a/b.txt"))
+
+
+class NativeSeparators(_Base):
+    """EXE-DEV-001B: the sentence must name the lexical path the NATIVE lookup received.
+
+    A backticked path is passed to `resolve_within` unchanged. On Windows a backslash is a separator, so it is shown as
+    "/". On POSIX a backslash is an ordinary file-name character, so it must be shown as written (with a clause that
+    says so) and must never be rewritten into a directory separator: `evidence\\session-a.txt` is a different file from
+    `evidence/session-a.txt`.
+    Runtime tests for the platform they do not run on SKIP with a stated reason; they are not passes."""
+
+    @unittest.skipUnless(os.name == "nt", "Windows-only: a backslash is a directory separator for the native lookup")
+    def test_windows_backslash_separators_are_shown_as_forward_slashes(self) -> None:
+        report = self._check(["`evidence\\nope2.txt`", "`.\\evidence\\\\nope3.txt`"])
+        self.assertEqual(self._one(report, "evidence\\nope2.txt").suggestion,
+                         GENERIC + code_note("evidence/nope2.txt"))
+        self.assertEqual(self._one(report, ".\\evidence\\\\nope3.txt").suggestion,
+                         GENERIC + code_note("evidence/nope3.txt"))
+
+    @unittest.skipUnless(os.name == "nt", "Windows-only: the native lookup treats the backslash as a separator")
+    def test_windows_existing_file_named_with_backslashes_is_found_not_stale(self) -> None:
+        report = self._check(["`evidence\\session-a.txt`"])
+        self.assertEqual(self._one(report, "evidence\\session-a.txt").status, "verified_metadata")
+
+    @unittest.skipUnless(os.name == "posix", "POSIX-only: needs native Linux/macOS validation (literal backslash name)")
+    def test_posix_missing_literal_backslash_name_is_not_reported_as_the_existing_forward_slash_file(self) -> None:
+        # The independently reproduced defect: `evidence/session-a.txt` EXISTS; `evidence\\session-a.txt` does not.
+        self.assertTrue((self.repo / "evidence" / "session-a.txt").is_file())
+        self.assertFalse(os.path.lexists(self.repo / "evidence\\session-a.txt"))
+        report = self._check(["`evidence\\session-a.txt`"])
+        f = self._one(report, "evidence\\session-a.txt")
+        self.assertEqual((f.status, f.message), ("stale", "referenced path does not exist"))
+        self.assertEqual(f.suggestion, GENERIC + posix_backslash_note("evidence\\session-a.txt"))
+        self.assertNotIn("Looked for 'evidence/session-a.txt'", f.suggestion)
+        self.assertEqual(report.exit_code(), 1)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX-only: needs native Linux/macOS validation (literal backslash name)")
+    def test_posix_existing_literal_backslash_name_verifies(self) -> None:
+        write(self.repo, "evidence\\session-a.txt", "literal\n")
+        report = self._check(["`evidence\\session-a.txt`"])
+        f = self._one(report, "evidence\\session-a.txt")
+        self.assertEqual((f.status, f.suggestion), ("verified_metadata", None))
+        self.assertEqual(report.exit_code(), 0)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX-only: needs native Linux/macOS validation (literal backslash name)")
+    def test_posix_literal_backslash_name_renders_unambiguously_in_json_and_markdown(self) -> None:
+        report = self._check(["`evidence\\session-a.txt`", "`dir\\x41.txt`"])
+        data = json.loads(to_json(report))
+        by_subject = {f["subject"]: f for f in data["findings"] if f["category"] == "reference"}
+        self.assertEqual(by_subject["evidence\\session-a.txt"]["suggestion"],
+                         GENERIC + posix_backslash_note("evidence\\session-a.txt"))
+        self.assertIn("evidence\\\\session-a.txt", to_json(report))  # JSON escapes the backslash itself
+        md = to_markdown(report)
+        self.assertIn("Looked for 'evidence\\session-a.txt'", md)
+        self.assertIn("a backslash in it is a literal file-name character on this platform", md)
+        # a backslash that would read as one of the report's own escapes is itself escaped (`\\x5c`), as elsewhere
+        self.assertIn("Looked for 'dir\\x5cx41.txt'", md)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX-only: needs native Linux/macOS validation (literal backslash name)")
+    def test_posix_markdown_link_with_a_backslash_is_still_a_separator(self) -> None:
+        report = self._check(["[a](evidence\\nope.txt)"])
+        self.assertEqual(self._one(report, "evidence\\nope.txt").suggestion,
+                         GENERIC + link_note(".handoff/evidence/nope.txt"))
+
+    def test_rejected_backslash_references_are_unchanged_on_every_platform(self) -> None:
+        refs = ["`..\\..\\outside.txt`", "[a](..\\..\\outside.txt)", "`\\\\srv\\share\\x.txt`", "[a](\\\\srv\\share\\x)",
+                "`evidence\\con.txt`", "`evidence\\a.txt:stream`"]
+        report = self._check(refs)
+        for subject in set(ref_subjects(refs)):
+            found = [f for f in self._refs(report) if f.subject == subject]
+            self.assertTrue(found, subject)
+            for f in found:
+                self.assertEqual(f.status, "rejected", subject)
+                self.assertEqual(f.suggestion, REJECTED, subject)
+
+    # ---- simulation of the POSIX native path type; NOT native evidence (it never touches a POSIX file system) ----
+    def test_simulated_posix_path_semantics_keep_the_backslash_literal(self) -> None:
+        with mock.patch.object(preflight, "Path", pathlib.PurePosixPath):
+            self.assertEqual(preflight._lookup_note("evidence_path", "evidence\\session-a.txt"),
+                             posix_backslash_note("evidence\\session-a.txt"))
+            self.assertEqual(preflight._lookup_note("evidence_path", "evidence/session-a.txt"),
+                             code_note("evidence/session-a.txt"))
+            self.assertEqual(preflight._lookup_note("link", ".handoff/evidence/a.txt"),
+                             link_note(".handoff/evidence/a.txt"))
+            self.assertEqual(preflight._lookup_note("evidence_path", "./a//b\\c.txt"),
+                             posix_backslash_note("a/b\\c.txt"))
+
+    def test_simulated_windows_path_semantics_show_separators_as_forward_slashes(self) -> None:
+        with mock.patch.object(preflight, "Path", pathlib.PureWindowsPath):
+            self.assertEqual(preflight._lookup_note("evidence_path", "evidence\\session-a.txt"),
+                             code_note("evidence/session-a.txt"))
+            self.assertEqual(preflight._lookup_note("evidence_path", ".\\a\\\\b.txt"), code_note("a/b.txt"))
+
+    def test_simulated_posix_sentence_stays_escaped_in_markdown_and_unambiguous_in_json(self) -> None:
+        from exetav.report import safe_text
+        note = posix_backslash_note("dir\\x41.txt")
+        self.assertIn("'dir\\x5cx41.txt'", safe_text(note))
+        self.assertNotIn("'dir\\x41.txt'", safe_text(note))
+        self.assertEqual(json.loads(json.dumps({"s": note}))["s"], note)
+        self.assertIn("dir\\\\x41.txt", json.dumps({"s": note}))
+
+
+def posix_backslash_note(path: str) -> str:
+    return (f" Looked for '{path}' (relative to the project root; a backslash in it is a literal file-name character "
+            f"on this platform; a backticked path is not resolved from the handoff's directory).")
+
+
+def ref_subjects(refs: list[str]) -> list[str]:
+    """The subject Exetav reports for each reference written above (link target, or backticked text)."""
+    return [r[r.index("](") + 2:-1] if r.startswith("[") else r.strip("`") for r in refs]
 
 
 class AccessFailures(_Base):

@@ -244,6 +244,12 @@ class Controls(_Fixtures):
         self.assertTrue(dl.is_generic_stale_suggestion(generic + link))
         self.assertTrue(dl.is_generic_stale_suggestion(generic + code))
         self.assertTrue(dl.is_generic_stale_suggestion("Regenerate the evidence file or correct the manifest path."))
+        # EXE-DEV-001B: on POSIX a backslash is a name character; the sentence says so (and only then)
+        posix = (" Looked for 'a\\b.txt' (relative to the project root; a backslash in it is a literal file-name character "
+                 "on this platform; a backticked path is not resolved from the handoff's directory).")
+        self.assertTrue(dl.is_generic_stale_suggestion(generic + posix))
+        self.assertFalse(dl.is_generic_stale_suggestion(generic + posix + " Extra."))
+        self.assertFalse(dl.is_generic_stale_suggestion(generic + posix.replace("a backslash in it is", "something else is")))
         for bad in (None, "", generic + " Extra.", generic + link + " Extra.", generic + link + link,
                     generic + " Looked for 'a' (somewhere else).", "Other." + link, generic + code + " Possible new location"):
             with self.subTest(bad=bad):

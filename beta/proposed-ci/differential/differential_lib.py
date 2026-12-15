@@ -324,8 +324,9 @@ _B02_TEXT = re.compile(r"(Possible new location \(suggestion only, not verified;
 
 # EXE-DEV-001: a missing reference's generic advice is followed by ONE lookup sentence naming the path that was looked
 # up. It is part of the "generic stale suggestion" that B02 extends; any other extra text is still not generic.
-_LOOKUP_SENTENCE = re.compile(r" Looked for '(?:(?!' \(relative to the project root).)*' \(relative to the project root; a (?:Markdown link is resolved from the "
-                              r"handoff's own directory|backticked path is not resolved from the handoff's directory)\)\.")
+_LOOKUP_SENTENCE = re.compile(r" Looked for '(?:(?!' \(relative to the project root).)*' \(relative to the project root; (?:a backslash in it is a literal file-name character on this platform; )?"
+                              r"a (?:Markdown link is resolved from the handoff's own directory|backticked path is not resolved "
+                              r"from the handoff's directory)\)\.")
 
 
 def is_generic_stale_suggestion(suggestion: str | None) -> bool:

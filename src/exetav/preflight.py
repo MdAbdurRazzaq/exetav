@@ -387,24 +387,31 @@ _LOOKUP_CONVENTION = {
     "link": "a Markdown link is resolved from the handoff's own directory",
     "evidence_path": "a backticked path is not resolved from the handoff's directory",
 }
+_BACKSLASH_IS_A_NAME = "a backslash in it is a literal file-name character on this platform"
 
 
 def _lookup_note(kind: str, relative: str) -> str:
     """EXE-DEV-001: one sentence naming the project-root-relative path that a missing reference was looked up at.
 
     `relative` is the path `_check_one_reference` has ALREADY passed to `resolve_within` successfully, so containment
-    is established before this text exists. The sentence shows that lexical path only, normalised to `/` separators
-    with `.` segments and doubled separators removed: never the resolved real path, a symlink target, the project
-    root or any absolute path. It is advisory text on a finding that is already `stale`; it reads nothing from the
-    file system, and a path that is empty, unsafe in form or longer than `MAX_LOOKUP_DISPLAY` gets no sentence.
+    is established before this text exists. The sentence shows that lexical path only, the way the NATIVE lookup reads
+    it (`Path(relative)`, written with `/`; `.` segments and doubled separators removed): never the resolved real
+    path, a symlink target, the project root or any absolute path. A backslash is a directory separator for the native
+    lookup on Windows, so it is shown as `/` there; on POSIX it is an ordinary file-name character, so it is shown as
+    written, with a clause that says so, and is never turned into a separator (EXE-DEV-001B). A Markdown link was
+    already normalised to `/` by `_link_relative`, so it never carries one. It is advisory text on a finding that is
+    already `stale`; it reads nothing from the file system, and a path that is empty, unsafe in form or longer than
+    `MAX_LOOKUP_DISPLAY` gets no sentence.
     """
     convention = _LOOKUP_CONVENTION.get(kind)
     if convention is None:
         return ""
-    shown = posixpath.normpath(relative.replace("\\", "/"))
+    shown = Path(relative).as_posix()
     if (shown in ("", ".") or len(shown) > MAX_LOOKUP_DISPLAY or shown.startswith("/")
             or ".." in shown.split("/")):
         return ""
+    if "\\" in shown:  # only possible where the native separator is "/": the backslash is part of a name
+        convention = f"{_BACKSLASH_IS_A_NAME}; {convention}"
     return f" Looked for '{shown}' (relative to the project root; {convention})."
 
 
