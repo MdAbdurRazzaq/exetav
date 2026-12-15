@@ -382,6 +382,32 @@ def _locator_hint(target: str) -> str:
             f"write '{match.group('path')}' without the suffix.")
 
 
+MAX_LOOKUP_DISPLAY = 200
+_LOOKUP_CONVENTION = {
+    "link": "a Markdown link is resolved from the handoff's own directory",
+    "evidence_path": "a backticked path is not resolved from the handoff's directory",
+}
+
+
+def _lookup_note(kind: str, relative: str) -> str:
+    """EXE-DEV-001: one sentence naming the project-root-relative path that a missing reference was looked up at.
+
+    `relative` is the path `_check_one_reference` has ALREADY passed to `resolve_within` successfully, so containment
+    is established before this text exists. The sentence shows that lexical path only, normalised to `/` separators
+    with `.` segments and doubled separators removed: never the resolved real path, a symlink target, the project
+    root or any absolute path. It is advisory text on a finding that is already `stale`; it reads nothing from the
+    file system, and a path that is empty, unsafe in form or longer than `MAX_LOOKUP_DISPLAY` gets no sentence.
+    """
+    convention = _LOOKUP_CONVENTION.get(kind)
+    if convention is None:
+        return ""
+    shown = posixpath.normpath(relative.replace("\\", "/"))
+    if (shown in ("", ".") or len(shown) > MAX_LOOKUP_DISPLAY or shown.startswith("/")
+            or ".." in shown.split("/")):
+        return ""
+    return f" Looked for '{shown}' (relative to the project root; {convention})."
+
+
 def _check_one_reference(root: Path, handoff_rel: str, ref: Reference, findings: list[Finding],
                          verifier: casecheck.CaseVerifier | None = None,
                          suggester: suggest.RenameSuggester | None = None) -> None:
@@ -403,7 +429,7 @@ def _check_one_reference(root: Path, handoff_rel: str, ref: Reference, findings:
         findings.append(_unexaminable("reference", ref.target, exc, evidence))
         return
     if not exists:
-        advice = "Update or remove the reference in the handoff."
+        advice = "Update or remove the reference in the handoff." + _lookup_note(ref.kind, relative)
         if suggester is not None:  # SIF-B02: advisory text only; the finding stays stale
             advice = suggester.extend(advice, relative)
         if ref.kind == "evidence_path" and "#" in ref.target:

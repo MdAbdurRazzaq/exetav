@@ -322,6 +322,19 @@ _B02_TEXT = re.compile(r"(Possible new location \(suggestion only, not verified;
                        r"paths relative to the project root\): )")
 
 
+# EXE-DEV-001: a missing reference's generic advice is followed by ONE lookup sentence naming the path that was looked
+# up. It is part of the "generic stale suggestion" that B02 extends; any other extra text is still not generic.
+_LOOKUP_SENTENCE = re.compile(r" Looked for '(?:(?!' \(relative to the project root).)*' \(relative to the project root; a (?:Markdown link is resolved from the "
+                              r"handoff's own directory|backticked path is not resolved from the handoff's directory)\)\.")
+
+
+def is_generic_stale_suggestion(suggestion: str | None) -> bool:
+    if suggestion in GENERIC_SUGGESTIONS:
+        return True
+    generic = "Update or remove the reference in the handoff."
+    return (suggestion or "").startswith(generic) and _LOOKUP_SENTENCE.fullmatch(suggestion[len(generic):]) is not None
+
+
 def rule_b02(b: Mapping, n: Mapping) -> str | None:
     if b["category"] not in ("reference", "evidence"):
         return f"B02 never changes a {b['category']} finding"
@@ -329,7 +342,7 @@ def rule_b02(b: Mapping, n: Mapping) -> str | None:
         return f"B02 may change only the suggestion text (changed: {sorted(_fields_changed(b, n))})"
     if not (b["status"] == n["status"] == "stale"):
         return "B02 applies only to findings that are stale before and after"
-    if b["suggestion"] not in GENERIC_SUGGESTIONS:
+    if not is_generic_stale_suggestion(b["suggestion"]):
         return f"B02 base suggestion {b['suggestion']!r} is not a generic stale suggestion"
     new = n["suggestion"] or ""
     if not (new.startswith(b["suggestion"] + " ") and _B02_TEXT.search(new) and new.endswith("is not proof that the "

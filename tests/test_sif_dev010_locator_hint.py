@@ -98,7 +98,11 @@ class FragmentLocator(_Base):
 
     def test_a_missing_path_without_a_fragment_keeps_its_text(self) -> None:
         f = self._one(self._check(["`src/missing.py`"]), "src/missing.py")
-        self.assertEqual(f.suggestion, "Update or remove the reference in the handoff.")
+        # EXE-DEV-001: the lookup sentence is added; there is still no fragment hint.
+        self.assertEqual(f.suggestion, "Update or remove the reference in the handoff. Looked for 'src/missing.py' "
+                                       "(relative to the project root; a backticked path is not resolved from the "
+                                       "handoff's directory).")
+        self.assertNotIn("fragment", f.suggestion)
 
 
 if __name__ == "__main__":

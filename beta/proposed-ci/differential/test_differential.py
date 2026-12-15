@@ -235,6 +235,20 @@ class Controls(_Fixtures):
         self.assertEqual(len(v.differences), 2, v.differences)  # the reference and the manifest evidence, kept apart
         self.assertTrue(all("suggestion:" in d and "message:" not in d and "status:" not in d for d in v.differences))
 
+    def test_generic_stale_suggestion_accepts_only_the_one_lookup_sentence(self) -> None:
+        # EXE-DEV-001: the lookup sentence belongs to the generic text; any other extra text does not.
+        generic = "Update or remove the reference in the handoff."
+        link = " Looked for '.handoff/a.txt' (relative to the project root; a Markdown link is resolved from the handoff's own directory)."
+        code = " Looked for 'a.txt' (relative to the project root; a backticked path is not resolved from the handoff's directory)."
+        self.assertTrue(dl.is_generic_stale_suggestion(generic))
+        self.assertTrue(dl.is_generic_stale_suggestion(generic + link))
+        self.assertTrue(dl.is_generic_stale_suggestion(generic + code))
+        self.assertTrue(dl.is_generic_stale_suggestion("Regenerate the evidence file or correct the manifest path."))
+        for bad in (None, "", generic + " Extra.", generic + link + " Extra.", generic + link + link,
+                    generic + " Looked for 'a' (somewhere else).", "Other." + link, generic + code + " Possible new location"):
+            with self.subTest(bad=bad):
+                self.assertFalse(dl.is_generic_stale_suggestion(bad))
+
     def test_b02_pair_removing_suggestion_text_yields_identical_json_and_markdown_structure(self) -> None:
         on, off = doc_of(self.b02[("new", "json")]), doc_of(self.b02[("base", "json")])
         for doc in (on, off):

@@ -443,7 +443,10 @@ class SafetyUnchanged(_Base):
         with mock.patch("exetav.casecheck.CaseVerifier.verify", side_effect=AssertionError("must not be called")):
             f = self.finding(self.run_check(self.handoff(["docs/absent.txt"])), "docs/absent.txt")
         self.assertEqual((f.status, f.message), ("stale", "referenced path does not exist"))
-        self.assertEqual(f.suggestion, "Update or remove the reference in the handoff.")
+        # EXE-DEV-001: the generic sentence is still first; one sentence now names the path that was looked up.
+        self.assertEqual(f.suggestion, "Update or remove the reference in the handoff. Looked for 'docs/absent.txt' "
+                                       "(relative to the project root; a backticked path is not resolved from the "
+                                       "handoff's directory).")
 
     def test_case_check_never_writes_or_opens_files(self) -> None:
         opened: list = []

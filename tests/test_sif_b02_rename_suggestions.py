@@ -37,6 +37,14 @@ from exetav.report import to_json, to_markdown
 
 GENERIC_REFERENCE = "Update or remove the reference in the handoff."
 GENERIC_EVIDENCE = "Regenerate the evidence file or correct the manifest path."
+# EXE-DEV-001: a missing reference also names the project-root-relative path that was looked up. These tests are about
+# rename suggestions, so they pin the generic sentence plus that one added sentence and nothing else.
+def looked_for(subject: str) -> str:
+    return (f" Looked for '{subject}' (relative to the project root; a backticked path is not resolved from the "
+            f"handoff's directory).")
+
+
+GENERIC_LOOKED_OLD = GENERIC_REFERENCE + looked_for("docs/old.txt")
 BODY = "alpha\nbeta\ngamma\ndelta\nepsilon\nzeta\neta\ntheta\n"
 
 FILES = {
@@ -75,7 +83,9 @@ class _Base(unittest.TestCase):
         assert len(hits) == 1, (subject, [(f.subject, f.status) for f in report.findings])
         return hits[0]
 
-    def assert_generic(self, f, generic: str = GENERIC_REFERENCE) -> None:
+    def assert_generic(self, f, generic: str | None = None) -> None:
+        if generic is None:  # a reference finding: the generic sentence and the EXE-DEV-001 lookup sentence
+            generic = GENERIC_REFERENCE + looked_for(f.subject)
         self.assertEqual(f.suggestion, generic)
 
 
@@ -276,7 +286,7 @@ class CandidateHygiene(_Base):
             return b"R  docs/link.txt\x00docs/old.txt\x00" if "status" in argv else real(argv, **kwargs)
 
         with mock.patch.object(gitinspect, "run_bounded", side_effect=fake):
-            self.assertEqual(self.suggestion(), GENERIC_REFERENCE)
+            self.assertEqual(self.suggestion(), GENERIC_LOOKED_OLD)
 
     def test_directory_destination_is_not_suggested(self) -> None:
         self.staged_rename()
@@ -289,12 +299,12 @@ class CandidateHygiene(_Base):
 
         with mock.patch.object(gitinspect, "run_bounded", side_effect=fake):
             text = self.suggestion()
-        self.assertEqual(text, GENERIC_REFERENCE)
+        self.assertEqual(text, GENERIC_LOOKED_OLD)
 
     def test_destination_that_no_longer_exists_is_not_suggested(self) -> None:
         self.staged_rename()
         os.remove(self.repo / "docs" / "new.txt")
-        self.assertEqual(self.suggestion(), GENERIC_REFERENCE)
+        self.assertEqual(self.suggestion(), GENERIC_LOOKED_OLD)
 
     def test_the_handoff_and_the_manifest_are_never_candidates(self) -> None:
         os.remove(self.repo / "docs" / "old.txt")
@@ -338,7 +348,7 @@ class CandidateHygiene(_Base):
             text = self.suggestion()
         # On a case-insensitive file system the wrongly cased destination resolves, so the exact-case check
         # (SIF-B18) must refuse it; on a case-sensitive one it does not exist. Either way it is not offered.
-        self.assertEqual(text, GENERIC_REFERENCE)
+        self.assertEqual(text, GENERIC_LOOKED_OLD)
 
     def test_overlong_destination_is_not_suggested(self) -> None:
         from exetav import suggest
@@ -351,7 +361,7 @@ class CandidateHygiene(_Base):
             return f"R  {long_name}\x00docs/old.txt\x00".encode() if "status" in argv else real(argv, **kwargs)
 
         with mock.patch.object(gitinspect, "run_bounded", side_effect=fake):
-            self.assertEqual(self.suggestion(), GENERIC_REFERENCE)
+            self.assertEqual(self.suggestion(), GENERIC_LOOKED_OLD)
 
 
 class Rendering(_Base):
