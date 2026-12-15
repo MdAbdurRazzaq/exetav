@@ -351,6 +351,9 @@ class NativeSeparators(_Base):
     @unittest.skipUnless(os.name == "posix", "POSIX-only: needs native Linux/macOS validation (literal backslash name)")
     def test_posix_existing_literal_backslash_name_verifies(self) -> None:
         write(self.repo, "evidence\\session-a.txt", "literal\n")
+        git(self.repo, "add", "--", "evidence\\session-a.txt")
+        git(self.repo, "commit", "-m", "Track literal backslash fixture")
+        self.head = head_of(self.repo)
         report = self._check(["`evidence\\session-a.txt`"])
         f = self._one(report, "evidence\\session-a.txt")
         self.assertEqual((f.status, f.suggestion), ("verified_metadata", None))
