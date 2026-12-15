@@ -37,7 +37,7 @@ STATUS_ORDER = {"stale": 0, "rejected": 1, "unknown": 2, "agent_reported": 3, "v
 EXIT_FOR_OUTCOME = {"no_contradiction_detected": 0, "contradiction_found": 1, "error": 2, "review_required": 3}
 FINDING_KEYS = frozenset({"status", "category", "subject", "message", "evidence", "suggestion"})
 CHANGED_FILE_KEYS = frozenset({"status", "path"})
-CATEGORIES = frozenset({"B17", "B18", "B02"})
+CATEGORIES = frozenset({"B17", "B18", "B02", "E01"})
 VERSIONS = ("base", "new")
 FORMATS = ("json", "markdown")
 MAX_TEXT = 300
@@ -324,8 +324,8 @@ _B02_TEXT = re.compile(r"(Possible new location \(suggestion only, not verified;
 
 # EXE-DEV-001: a missing reference's generic advice is followed by ONE lookup sentence naming the path that was looked
 # up. It is part of the "generic stale suggestion" that B02 extends; any other extra text is still not generic.
-_LOOKUP_SENTENCE = re.compile(r" Looked for '(?:(?!' \(relative to the project root).)*' \(relative to the project root; (?:a backslash in it is a literal file-name character on this platform; )?"
-                              r"a (?:Markdown link is resolved from the handoff's own directory|backticked path is not resolved "
+_LOOKUP_SENTENCE = re.compile(r" Looked for '(?P<path>(?:(?!' \(relative to the project root).)*)' \(relative to the project root; (?P<backslash>a backslash in it is a literal file-name character on this platform; )?"
+                              r"a (?P<convention>Markdown link is resolved from the handoff's own directory|backticked path is not resolved "
                               r"from the handoff's directory)\)\.")
 
 
@@ -334,6 +334,58 @@ def is_generic_stale_suggestion(suggestion: str | None) -> bool:
         return True
     generic = "Update or remove the reference in the handoff."
     return (suggestion or "").startswith(generic) and _LOOKUP_SENTENCE.fullmatch(suggestion[len(generic):]) is not None
+
+
+_GENERIC_REFERENCE_ADVICE = "Update or remove the reference in the handoff."
+
+
+# The two reference conventions an E01 sentence may state, as the exact words the product prints. A KNOWN fixture value
+# is one of these keys; the harness never works out a convention (or a path) itself.
+E01_CONVENTIONS = {"link": "Markdown link is resolved from the handoff's own directory",
+                   "code": "backticked path is not resolved from the handoff's directory"}
+
+
+def _is_absolute_form(shown: str) -> bool:
+    return shown.startswith(("/", "\\")) or (len(shown) >= 2 and shown[1] == ":" and shown[0].isalpha())
+
+
+def rule_e01(b: Mapping, n: Mapping, expected: tuple[str, str] | None = None) -> str | None:
+    """EXE-DEV-001 (E01): v0.2.0 gives a missing reference the bare generic advice; the candidate appends exactly ONE
+    lookup sentence. Only the suggestion of a `reference` finding that is stale before and after may change, and only
+    from the generic advice to the generic advice plus that one sentence. A rename suggestion is judged by B02, not here.
+
+    `expected` is the KNOWN (lookup location, convention) of this finding, written down by the corpus case from its own
+    fixture (for example `("docs/gone.md", "link")`); it is never computed here. The sentence must state exactly that
+    location and that convention, so a wrong relative location, an absolute location and a swapped convention are all
+    violations. Without expected values the rule fails closed."""
+    if b["category"] != "reference":
+        return f"E01 never changes a {b['category']} finding"
+    if _fields_changed(b, n) != {"suggestion"}:
+        return f"E01 may change only the suggestion text (changed: {sorted(_fields_changed(b, n))})"
+    if not (b["status"] == n["status"] == "stale"):
+        return "E01 applies only to findings that are stale before and after"
+    if b["suggestion"] != _GENERIC_REFERENCE_ADVICE:
+        return f"E01 base suggestion {b['suggestion']!r} is not the generic reference advice"
+    new = n["suggestion"] or ""
+    match = (_LOOKUP_SENTENCE.fullmatch(new[len(_GENERIC_REFERENCE_ADVICE):])
+             if new.startswith(_GENERIC_REFERENCE_ADVICE) else None)
+    if match is None:
+        return "E01 suggestion is not the generic advice plus exactly one lookup sentence"
+    if expected is None:
+        return "E01 declared without the expected lookup location and convention for this finding"
+    want_path, want_convention = expected
+    if want_convention not in E01_CONVENTIONS or not want_path or _is_absolute_form(want_path):
+        return f"E01 expected values {expected!r} are not a relative location and a known convention"
+    shown = match["path"]
+    if _is_absolute_form(shown):
+        return f"E01 lookup location {shown!r} is absolute"
+    if shown != want_path:
+        return f"E01 lookup location {shown!r} is not the expected {want_path!r}"
+    if (match["backslash"] is not None) != ("\\" in want_path):
+        return "E01 backslash clause does not match the expected location"
+    if match["convention"] != E01_CONVENTIONS[want_convention]:
+        return f"E01 lookup convention {match['convention']!r} is not the expected {E01_CONVENTIONS[want_convention]!r}"
+    return None
 
 
 def rule_b02(b: Mapping, n: Mapping) -> str | None:
@@ -480,8 +532,10 @@ def _identity_normalised(run: Run) -> Run:
 
 
 def compare_case(name: str, categories, runs: Mapping, *, next_steps: Mapping | None = None,
-                 require_change: bool = True) -> Verdict:
-    """Compare base and new for one case. `runs[(version, format)]` is a `Run`."""
+                 require_change: bool = True, e01_expected: Mapping[str, tuple[str, str]] | None = None) -> Verdict:
+    """Compare base and new for one case. `runs[(version, format)]` is a `Run`.
+
+    `e01_expected` (E01 only): finding subject -> the known (lookup location, convention) of that finding."""
     cats = frozenset(categories or ())
     v = Verdict(name, cats)
     bad = v.violations
@@ -554,6 +608,12 @@ def compare_case(name: str, categories, runs: Mapping, *, next_steps: Mapping | 
         accepted = False
         if "B02" in cats:
             why = rule_b02(bf, nf)
+            if why is None:
+                accepted = True
+            else:
+                reasons.append(why)
+        if not accepted and "E01" in cats:
+            why = rule_e01(bf, nf, (e01_expected or {}).get(bf["subject"]))
             if why is None:
                 accepted = True
             else:

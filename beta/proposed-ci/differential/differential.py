@@ -13,6 +13,7 @@ documented semantic changes it expects:
   B17  changed file names are the exact names Git reports (v0.2.0 showed Git's quoted, backslash-rewritten form)
   B18  an exact-spelling check on files: stale or unknown instead of verified (wrong letter case, unverifiable)
   B02  advisory rename text appended to the suggestion of an already stale finding, nothing else
+  E01  EXE-DEV-001: one lookup sentence appended to the generic advice of a stale missing reference, nothing else
 
 and every difference must be explained by the narrow rule of a declared category. Anything else is UNEXPECTED
 and the process exits 1. The pre-correction harness is kept as differential_v1_original_SIF-DEV-002.py.
@@ -111,6 +112,15 @@ INSENSITIVE = REAL_INSENSITIVE or OVERLAY
 
 CASES = []  # (name, categories, builder); builder(case-name) -> (repo, handoff text or None, manifest text or None)
 
+# E01 (EXE-DEV-001): the KNOWN lookup location and reference convention of every finding an E01 case may change, keyed by
+# case and finding subject. Written from each fixture below, not computed: both handoffs sit in the project root, so a
+# Markdown link to docs/<name> is looked up at docs/<name> ("link"). The harness checks the product's sentence against
+# these values (differential_lib.rule_e01) and never resolves a path itself.
+E01_EXPECTED = {
+    "missing-and-outside-references": {"docs/gone.md": ("docs/gone.md", "link")},
+    "stale-reference-unstaged-move-no-suggestion": {"docs/plan.md": ("docs/plan.md", "link")},
+}
+
 
 def case(name, *categories):
     def deco(fn):
@@ -136,7 +146,7 @@ def _(n):
     return r, f"Branch: main\nHEAD: {head(r)}\n\n## Evidence\n\n- [plan](docs/plan.md)\n- `reports/run.txt`\n- `docs/Notes.md`\n- `docs/`\n", None
 
 
-@case("missing-and-outside-references")
+@case("missing-and-outside-references", "E01")
 def _(n):
     r = make(n, std_files())
     return r, f"Branch: main\nHEAD: {head(r)}\n\n## Evidence\n\n- [gone](docs/gone.md)\n- `../outside.txt`\n- [abs](/etc/passwd)\n", None
@@ -275,7 +285,7 @@ def _(n):
     return r, f"Branch: main\nHEAD: {head(r)}\n\n- `reports/run.txt`\n", None
 
 
-@case("stale-reference-unstaged-move-no-suggestion")
+@case("stale-reference-unstaged-move-no-suggestion", "E01")
 def _(n):
     r = make(n, std_files())
     os.replace(r / "docs" / "plan.md", r / "docs" / "plan-v2.md")
@@ -435,7 +445,8 @@ def main():
                 for label, src in (("base", base_src), ("new", new_src)) for fmt in ("json", "markdown")}
         needs_insensitive = "B18" in categories  # a wrong-case reference resolves only on a case-insensitive file system
         verdicts.append(compare_case(name, categories, runs, next_steps=next_steps,
-                                     require_change=INSENSITIVE or not needs_insensitive))
+                                     require_change=INSENSITIVE or not needs_insensitive,
+                                     e01_expected=E01_EXPECTED.get(name)))
     if ONLY is not None and not verdicts:
         sys.exit(f"no case matches --only {sorted(ONLY)}")
 

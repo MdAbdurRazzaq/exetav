@@ -547,6 +547,19 @@ class WorkflowText(unittest.TestCase):
         self.assertFalse([line for line in code if re.match(r"^  (push|pull_request|schedule):", line)])
         self.assertFalse((REPO / ".github" / "workflows" / "ci-macos-diagnostic.yml").exists())
 
+    def test_macos_matrix_is_five_standard_jobs_with_python_312_on_apple_silicon_only(self) -> None:
+        # EXE-DEV-002A: macos-15 x 3.11/3.13 and macos-15-intel x 3.11/3.13 as before, plus ONE include: macos-15 x 3.12
+        body = self.jobs["validate-macos"]
+        self.assertIn("os: [macos-15, macos-15-intel]", body)
+        self.assertIn('python-version: ["3.11", "3.13"]', body)
+        self.assertEqual(re.findall(r"^        include:\n(?:          #.*\n)?          - os: (\S+)\n            python-version: \"(\S+)\"\n",
+                                    body, flags=re.M), [("macos-15", "3.12")])
+        self.assertEqual(body.count("- os:"), 1)
+        # the descriptions say five, and no description still says four
+        header = self.text[:self.text.index("\njobs:\n")]
+        self.assertEqual(header.count("five macOS jobs"), 3)
+        self.assertNotIn("four macOS jobs", header.replace("four until EXE-DEV-002A", ""))
+
     def test_macos_only_mode_is_opt_in_and_leaves_the_default_unchanged(self) -> None:
         header = self.text[:self.text.index("\njobs:\n")]
         self.assertEqual(re.findall(r"^      (macos_only):", header, flags=re.M), ["macos_only"])

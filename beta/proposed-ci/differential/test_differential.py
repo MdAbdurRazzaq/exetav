@@ -48,6 +48,8 @@ PRELUDES = {
     "none": "",
     # v0.2.0 had no suggestions
     "no-suggestions": "from siftelo import preflight\npreflight._rename_suggester = lambda *a, **k: None\n",
+    # v0.2.0 gave a missing reference the bare generic advice (EXE-DEV-001 lookup sentence switched off)
+    "no-lookup": "from siftelo import preflight\npreflight._lookup_note = lambda kind, relative: ''\n",
     # v0.2.0 accepted any resolvable spelling
     "no-case-check": ("from siftelo import casecheck\n"
                       "casecheck.CaseVerifier.verify = lambda self, parts, trusted_prefix=0: "
@@ -193,6 +195,13 @@ class _Fixtures(unittest.TestCase):
         (r / ".git" / "info" / "exclude").write_text("handoff.md\n", encoding="utf-8")
         cls.b17 = pair(capture(NEW_SRC, PRELUDES["legacy-names"], r), capture(NEW_SRC, PRELUDES["none"], r))
 
+        # E01 (EXE-DEV-001): a stale reference with no rename candidate; v0.2.0 had no lookup sentence
+        r = make_repo(root / "e01", dict(FILES))
+        head = git(r, "rev-parse", "HEAD")
+        put(r, "handoff.md", f"Branch: main\nHEAD: {head}\n\n## Evidence\n\n- [gone](docs/gone.md)\n- `docs/missing.md`\n")
+        (r / ".git" / "info" / "exclude").write_text("handoff.md\n", encoding="utf-8")
+        cls.e01 = pair(capture(NEW_SRC, PRELUDES["no-lookup"], r), capture(NEW_SRC, PRELUDES["none"], r))
+
         # an unchanged pair, for controls
         new_runs = {"json": cls.b02[("new", "json")], "markdown": cls.b02[("new", "markdown")]}
         cls.same = pair(new_runs, new_runs)
@@ -210,8 +219,11 @@ class _Fixtures(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls.tmp.cleanup()
 
-    def verdict(self, runs, *categories, name="t"):
-        return compare_case(name, categories, runs, next_steps=self.next_steps)
+    # E01: the known lookup location and convention of the two findings in the `e01` fixture (a link and a backticked path)
+    E01_EXPECTED = {"docs/gone.md": ("docs/gone.md", "link"), "docs/missing.md": ("docs/missing.md", "code")}
+
+    def verdict(self, runs, *categories, name="t", e01=E01_EXPECTED):
+        return compare_case(name, categories, runs, next_steps=self.next_steps, e01_expected=e01)
 
     def assertViolation(self, verdict, fragment: str | None = None) -> None:
         self.assertTrue(verdict.violations, f"expected a violation; differences: {verdict.differences}")
@@ -254,6 +266,114 @@ class Controls(_Fixtures):
                     generic + " Looked for 'a' (somewhere else).", "Other." + link, generic + code + " Possible new location"):
             with self.subTest(bad=bad):
                 self.assertFalse(dl.is_generic_stale_suggestion(bad))
+
+    def test_e01_pair_is_expected_and_the_lookup_sentence_is_the_only_difference(self) -> None:
+        v = self.verdict(self.e01, "E01")
+        self.assertClean(v)
+        self.assertEqual(v.label, "expected")
+        self.assertEqual(len(v.differences), 2, v.differences)  # one link and one backticked path
+        self.assertTrue(all("suggestion:" in d and "Looked for" in d and "message:" not in d for d in v.differences))
+
+    def test_e01_is_not_accepted_without_its_declaration(self) -> None:
+        self.assertViolation(self.verdict(self.e01), "declares no category")
+
+    def test_e01_declared_on_identical_outputs_is_reported(self) -> None:
+        self.assertViolation(self.verdict(self.same, "E01"), "not exercised")
+
+    def test_e01_accepts_only_one_exact_lookup_sentence(self) -> None:
+        def append(text):
+            def edit(doc):
+                find(doc, "docs/gone.md")["suggestion"] += text
+            return edit
+        def replace(text):
+            def edit(doc):
+                find(doc, "docs/gone.md")["suggestion"] = text
+            return edit
+        link = find(doc_of(self.e01[("new", "json")]), "docs/gone.md")["suggestion"]
+        for label, edit in (("extra text", append(" Extra.")), ("second sentence", append(link[len("Update or remove the reference in the handoff."):])),
+                            ("other advice", replace("Do something else." + link[len("Update or remove the reference in the handoff."):])),
+                            ("no sentence at all", replace("Update or remove the reference in the handoff. Looked for.")),
+                            ("empty", replace(""))):
+            with self.subTest(label):
+                self.assertViolation(self.verdict(with_json(self.e01, "new", edit), "E01"))
+
+    def test_e01_cannot_change_anything_but_the_suggestion(self) -> None:
+        for field, value in (("status", "unknown"), ("message", "changed"), ("subject", "docs/other.md"), ("evidence", "x")):
+            def edit(doc, field=field, value=value):
+                find(doc, "docs/gone.md")[field] = value
+            with self.subTest(field):
+                self.assertViolation(self.verdict(with_json(self.e01, "new", edit), "E01"))
+
+    def _e01_with(self, subject: str, old: str, new: str, *, expected=None):
+        """The e01 pair with `old` replaced by `new` in the suggestion of `subject` (new side only)."""
+        def edit(doc):
+            f = find(doc, subject)
+            self.assertIn(old, f["suggestion"])
+            f["suggestion"] = f["suggestion"].replace(old, new)
+        return self.verdict(with_json(self.e01, "new", edit), "E01", **({} if expected is None else {"e01": expected}))
+
+    def test_e01_checks_the_expected_lookup_location(self) -> None:
+        # the corpus fixture says docs/gone.md was looked up; any other relative location is a violation
+        for wrong in ("docs/other.md", "gone.md", ".handoff/docs/gone.md", "docs/Gone.md", "docs/gone.md/", "../docs/gone.md"):
+            with self.subTest(wrong=wrong):
+                self.assertViolation(self._e01_with("docs/gone.md", "Looked for 'docs/gone.md'", f"Looked for '{wrong}'"),
+                                     "E01 lookup location")
+
+    def test_e01_refuses_an_absolute_lookup_location(self) -> None:
+        for absolute in ("/etc/passwd", "/docs/gone.md", "C:/synthetic/docs/gone.md", "c:\\docs\\gone.md", "\\\\server\\share\\gone.md"):
+            with self.subTest(absolute=absolute):
+                self.assertViolation(self._e01_with("docs/gone.md", "Looked for 'docs/gone.md'", f"Looked for '{absolute}'"),
+                                     "is absolute")
+
+    def test_e01_checks_the_expected_reference_convention(self) -> None:
+        link = "Markdown link is resolved from the handoff's own directory"
+        code = "backticked path is not resolved from the handoff's directory"
+        # the link finding stating the backticked convention, and the backticked finding stating the link convention
+        self.assertViolation(self._e01_with("docs/gone.md", link, code), "E01 lookup convention")
+        self.assertViolation(self._e01_with("docs/missing.md", code, link), "E01 lookup convention")
+        # and the unswapped sentences are accepted (control)
+        self.assertClean(self.verdict(self.e01, "E01"))
+
+    def test_e01_backslash_clause_must_match_the_expected_location(self) -> None:
+        clause = "a backslash in it is a literal file-name character on this platform; "
+        self.assertViolation(self._e01_with("docs/gone.md", "(relative to the project root; ", "(relative to the project root; " + clause),
+                             "backslash clause")
+
+    def test_e01_fails_closed_without_or_with_unusable_expected_values(self) -> None:
+        self.assertViolation(self.verdict(self.e01, "E01", e01={}), "without the expected lookup")
+        self.assertViolation(self.verdict(self.e01, "E01", e01=None), "without the expected lookup")
+        only_one = {"docs/gone.md": ("docs/gone.md", "link")}   # the second finding has no expected values
+        self.assertViolation(self.verdict(self.e01, "E01", e01=only_one), "without the expected lookup")
+        for bad in (("docs/gone.md", "nonsense"), ("", "link"), ("/docs/gone.md", "link")):
+            with self.subTest(bad=bad):
+                self.assertViolation(self.verdict(self.e01, "E01", e01=dict(self.E01_EXPECTED, **{"docs/gone.md": bad})),
+                                     "expected values")
+
+    def test_rule_e01_directly_on_fabricated_findings(self) -> None:
+        # independent of the Markdown cross-check: the rule alone refuses each wrong sentence
+        generic = dl._GENERIC_REFERENCE_ADVICE
+        def sentence(path, convention, clause=""):
+            return f" Looked for '{path}' (relative to the project root; {clause}a {dl.E01_CONVENTIONS[convention]})."
+        base = {"category": "reference", "status": "stale", "subject": "docs/gone.md", "message": "referenced path does not exist",
+                "evidence": "handoff:6", "suggestion": generic}
+        def new(text):
+            return dict(base, suggestion=text)
+        want = ("docs/gone.md", "link")
+        self.assertIsNone(dl.rule_e01(base, new(generic + sentence("docs/gone.md", "link")), want))
+        self.assertIn("is not the expected", dl.rule_e01(base, new(generic + sentence("docs/x.md", "link")), want))
+        self.assertIn("is absolute", dl.rule_e01(base, new(generic + sentence("/docs/gone.md", "link")), want))
+        self.assertIn("convention", dl.rule_e01(base, new(generic + sentence("docs/gone.md", "code")), want))
+        self.assertIn("without the expected", dl.rule_e01(base, new(generic + sentence("docs/gone.md", "link")), None))
+        self.assertIn("exactly one lookup sentence", dl.rule_e01(base, new(generic + sentence("docs/gone.md", "link") * 2), want))
+        # a literal-backslash name is expected to carry the clause, and only then
+        clause = "a backslash in it is a literal file-name character on this platform; "
+        self.assertIsNone(dl.rule_e01(base, new(generic + sentence("a\\b.txt", "code", clause)), ("a\\b.txt", "code")))
+        self.assertIn("backslash clause", dl.rule_e01(base, new(generic + sentence("a\\b.txt", "code")), ("a\\b.txt", "code")))
+
+    def test_e01_does_not_cover_a_manifest_evidence_finding(self) -> None:
+        # the same appended sentence on an `evidence` finding is outside E01 (the product leaves those unchanged)
+        self.assertTrue(dl.rule_e01({"category": "evidence", "status": "stale", "suggestion": dl._GENERIC_REFERENCE_ADVICE},
+                                    {"category": "evidence", "status": "stale", "suggestion": "x"}))
 
     def test_b02_pair_removing_suggestion_text_yields_identical_json_and_markdown_structure(self) -> None:
         on, off = doc_of(self.b02[("new", "json")]), doc_of(self.b02[("base", "json")])
@@ -753,6 +873,24 @@ class MutatedSources(unittest.TestCase):
         p, report = self.harness(self.tree([]), self.CASES + ",wrong-case-reference,non-ascii-and-quote-free-names")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr + report)
         self.assertIn("**UNEXPECTED: 0**", report)
+
+    E01_CASE = "missing-and-outside-references"
+
+    def test_e01_unmutated_case_passes_with_its_expected_values(self) -> None:
+        p, report = self.harness(self.tree([]), self.E01_CASE)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr + report)
+        self.assertIn("| missing-and-outside-references | E01 | expected |", report)
+
+    def test_e01_wrong_lookup_location_in_the_product_is_caught(self) -> None:
+        self.assertCaught([("preflight.py", "return f\" Looked for '{shown}' (relative", "return f\" Looked for '/{shown}' (relative")],
+                          self.E01_CASE, "E01 lookup location")
+        self.assertCaught([("preflight.py", "return f\" Looked for '{shown}' (relative", "return f\" Looked for 'elsewhere/{shown}' (relative")],
+                          self.E01_CASE, "E01 lookup location")
+
+    def test_e01_swapped_convention_in_the_product_is_caught(self) -> None:
+        self.assertCaught([("preflight.py", "\"link\": \"a Markdown link is resolved from the handoff's own directory\",",
+                            "\"link\": \"a backticked path is not resolved from the handoff's directory\",")],
+                          self.E01_CASE, "E01 lookup convention")
 
     def test_stderr_noise_is_caught(self) -> None:
         self.assertCaught([("cli.py", "    sys.stdout.write(text)\n", "    sys.stdout.write(text)\n    sys.stderr.write('diag')\n")],
