@@ -388,6 +388,32 @@ def rule_e01(b: Mapping, n: Mapping, expected: tuple[str, str] | None = None) ->
     return None
 
 
+# EXE-DEV-002D. On a file system that resolves names case-SENSITIVELY, the wrong-case references of these four corpus
+# cases simply do not exist: v0.2.0 and the candidate both report them stale, B18 cannot occur, and the only difference
+# is the E01 lookup sentence. The KNOWN (lookup location, convention) per finding subject, written from the fixtures in
+# differential.py (every handoff sits in the project root, so links and backticked paths are looked up as spelled; the
+# trailing "/" of a directory reference is not part of the location shown). Data only: nothing is resolved here.
+CASE_SENSITIVE_E01_EXPECTED = {
+    "wrong-case-directory-only-references-stay-unknown": {
+        "Docs/": ("Docs", "code"), "DOCS/Sub/": ("DOCS/Sub", "code"), "Docs/Sub/": ("Docs/Sub", "link")},
+    "wrong-case-reference": {"Docs/Plan.md": ("Docs/Plan.md", "link")},
+    "wrong-case-file-beneath-wrong-case-directories": {
+        "DOCS/Notes.md": ("DOCS/Notes.md", "code"), "Docs/sub/DEEP.txt": ("Docs/sub/DEEP.txt", "code")},
+    "wrong-case-and-staged-rename-together": {"DOCS/Notes.md": ("DOCS/Notes.md", "code")},
+}
+
+
+def effective_declaration(name: str, categories, e01_expected, *, case_insensitive: bool) -> tuple[tuple, Any]:
+    """The (categories, E01 expected values) a corpus case declares under the resolution the products really see.
+
+    `case_insensitive` is the EFFECTIVE resolution: probed on the scratch file system, or True under the case overlay.
+    It is never the operating system's name. Where it is True, or for any case not listed above, the declaration is
+    returned unchanged. Otherwise B18 (impossible there) is replaced by E01 with exact values; no rule is relaxed."""
+    if case_insensitive or name not in CASE_SENSITIVE_E01_EXPECTED:
+        return tuple(categories), e01_expected
+    return (tuple(c for c in categories if c != "B18") + ("E01",), CASE_SENSITIVE_E01_EXPECTED[name])
+
+
 def rule_b02(b: Mapping, n: Mapping) -> str | None:
     if b["category"] not in ("reference", "evidence"):
         return f"B02 never changes a {b['category']} finding"

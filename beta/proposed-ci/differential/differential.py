@@ -15,6 +15,10 @@ documented semantic changes it expects:
   B02  advisory rename text appended to the suggestion of an already stale finding, nothing else
   E01  EXE-DEV-001: one lookup sentence appended to the generic advice of a stale missing reference, nothing else
 
+The wrong-case cases depend on how names resolve. Where resolution is case-sensitive (probed, and not simulated by
+--case-overlay) a wrong-case reference is a missing one, so four of them declare E01 there instead
+(differential_lib.effective_declaration).
+
 and every difference must be explained by the narrow rule of a declared category. Anything else is UNEXPECTED
 and the process exits 1. The pre-correction harness is kept as differential_v1_original_SIF-DEV-002.py.
 """
@@ -28,7 +32,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from differential_lib import Run, compare_case  # noqa: E402
+from differential_lib import Run, compare_case, effective_declaration  # noqa: E402
 
 
 def parse_args(argv):
@@ -115,7 +119,8 @@ CASES = []  # (name, categories, builder); builder(case-name) -> (repo, handoff 
 # E01 (EXE-DEV-001): the KNOWN lookup location and reference convention of every finding an E01 case may change, keyed by
 # case and finding subject. Written from each fixture below, not computed: both handoffs sit in the project root, so a
 # Markdown link to docs/<name> is looked up at docs/<name> ("link"). The harness checks the product's sentence against
-# these values (differential_lib.rule_e01) and never resolves a path itself.
+# these values (differential_lib.rule_e01) and never resolves a path itself. These two cases are the same on every file
+# system; the values that apply only under case-sensitive resolution are differential_lib.CASE_SENSITIVE_E01_EXPECTED.
 E01_EXPECTED = {
     "missing-and-outside-references": {"docs/gone.md": ("docs/gone.md", "link")},
     "stale-reference-unstaged-move-no-suggestion": {"docs/plan.md": ("docs/plan.md", "link")},
@@ -302,7 +307,9 @@ def _(n):
 @case("wrong-case-directory-only-references-stay-unknown")
 def _(n):
     # SIF-DEV-002A R05: references to DIRECTORIES keep the v0.2.0 outcome (unknown, "a directory; not inspected")
-    # whatever their letter case. No category: every byte must be identical to v0.2.0.
+    # whatever their letter case, where the name resolves. No category there: every byte must be identical to v0.2.0.
+    # Under case-sensitive resolution the three wrong-case directories are missing (stale in both versions) and only the
+    # E01 lookup sentence differs; `docs/Sub/` stays unknown and identical (EXE-DEV-002D).
     r = make(n, std_files())
     return r, pre(r, ["- `Docs/`", "- `DOCS/Sub/`", "- [d](Docs/Sub/)", "- `docs/Sub/`"]), None
 
@@ -443,10 +450,12 @@ def main():
         man = "manifest.json" if manifest_text else None
         runs = {(label, fmt): run(src, repo, "handoff.md", man, fmt)
                 for label, src in (("base", base_src), ("new", new_src)) for fmt in ("json", "markdown")}
+        categories, e01_expected = effective_declaration(name, categories, E01_EXPECTED.get(name),
+                                                         case_insensitive=INSENSITIVE)
         needs_insensitive = "B18" in categories  # a wrong-case reference resolves only on a case-insensitive file system
         verdicts.append(compare_case(name, categories, runs, next_steps=next_steps,
                                      require_change=INSENSITIVE or not needs_insensitive,
-                                     e01_expected=E01_EXPECTED.get(name)))
+                                     e01_expected=e01_expected))
     if ONLY is not None and not verdicts:
         sys.exit(f"no case matches --only {sorted(ONLY)}")
 

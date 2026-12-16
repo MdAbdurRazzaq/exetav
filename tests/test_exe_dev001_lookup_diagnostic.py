@@ -453,7 +453,9 @@ class NativePlatformCases(_Base):
         outside.mkdir()
         os.symlink(outside, self.repo / "evil", target_is_directory=True)
         os.symlink(self.base / "does-not-exist-outside", self.repo / "dangling-out.txt")
-        os.symlink(self.repo / "evidence" / "not-there.txt", self.repo / "dangling-in.txt")
+        # The target is spelled from the CANONICAL repository root: on Windows a dangling target spelled through an alias of
+        # the root is rejected (next test), and the temporary directory itself may be reached through an alias.
+        os.symlink(Path(os.path.realpath(self.repo)) / "evidence" / "not-there.txt", self.repo / "dangling-in.txt")
         report = self._check(["`evil/nope.txt`", "[a](../evil/nope.txt)", "`dangling-out.txt`", "`dangling-in.txt`"])
         by_subject = {f.subject: f for f in self._refs(report)}
         for subject in ("evil/nope.txt", "../evil/nope.txt", "dangling-out.txt"):
@@ -465,6 +467,25 @@ class NativePlatformCases(_Base):
         self.assertEqual(inside.suggestion, GENERIC + code_note("dangling-in.txt"))  # lexical path only, never the target
         blob = json.dumps([f.as_dict() for f in report.findings]) + to_markdown(report).split("## Findings")[1]
         for leaked in ("outside-secret-dir", "does-not-exist-outside", "not-there.txt"):
+            self.assertNotIn(leaked, blob)
+
+    @unittest.skipUnless(os.name == "nt", "Windows-only: how a dangling target spelled through an alias is resolved")
+    def test_windows_dangling_target_spelled_through_an_alias_of_the_root_is_rejected(self) -> None:
+        # EXE-DEV-002D. Existing conservative behaviour (the same in v0.3.0), recorded and not changed. Windows cannot fully
+        # resolve a path that does not exist, so a dangling target keeps the alias spelling and cannot be shown to be inside
+        # the root: it is refused, not reported as stale. The same alias is followed normally when the target exists.
+        if not can_symlink(self.base):
+            self.skipTest("NOT EXECUTED: this platform or account cannot create symlinks")
+        alias = self.base / "alias-of-the-root"
+        os.symlink(Path(os.path.realpath(self.repo)), alias, target_is_directory=True)
+        os.symlink(alias / "evidence" / "not-there.txt", self.repo / "dangling-alias.txt")
+        os.symlink(alias / "evidence" / "session-a.txt", self.repo / "existing-alias.txt")
+        report = self._check(["`dangling-alias.txt`", "`existing-alias.txt`"])
+        dangling = self._one(report, "dangling-alias.txt")
+        self.assertEqual((dangling.status, dangling.suggestion), ("rejected", REJECTED))
+        self.assertEqual(self._one(report, "existing-alias.txt").status, "verified_metadata")
+        blob = json.dumps([f.as_dict() for f in report.findings]) + to_markdown(report).split("## Findings")[1]
+        for leaked in ("alias-of-the-root", "not-there.txt"):
             self.assertNotIn(leaked, blob)
 
     def test_letter_case(self) -> None:

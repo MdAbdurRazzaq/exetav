@@ -403,6 +403,93 @@ class Controls(_Fixtures):
         self.assertEqual(v.label, "expected")
 
 
+class CaseSensitiveExpectations(_Fixtures):
+    """EXE-DEV-002D: the extra E01 values used under case-sensitive resolution accept nothing but the exact sentence.
+
+    Runs on every file system. The wrong-case references of the four corpus cases are written into a repository that has
+    no docs directory at all, so they are missing everywhere, exactly as they are on a case-sensitive file system."""
+
+    TABLE = dl.CASE_SENSITIVE_E01_EXPECTED
+    ALL = {subject: want for case in TABLE.values() for subject, want in case.items()}
+    OTHER = {"link": "code", "code": "link"}
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.tmp = tempfile.TemporaryDirectory(prefix="diff-test-cs-")
+        cls.next_steps = cls._next_steps()
+        r = make_repo(Path(cls.tmp.name), {"README.md": "r\n"})
+        head = git(r, "rev-parse", "HEAD")
+        put(r, "handoff.md", f"Branch: main\nHEAD: {head}\n\n## Evidence\n\n- [plan](Docs/Plan.md)\n- `DOCS/Notes.md`\n"
+                             "- `Docs/sub/DEEP.txt`\n- `Docs/`\n- `DOCS/Sub/`\n- [d](Docs/Sub/)\n")
+        (r / ".git" / "info" / "exclude").write_text("handoff.md\n", encoding="utf-8")
+        cls.runs = pair(capture(NEW_SRC, PRELUDES["no-lookup"], r), capture(NEW_SRC, PRELUDES["none"], r))
+
+    def edited(self, subject: str, **fields):
+        """The verdict after changing fields of one finding on the new side (a callable gets the old value)."""
+        def edit(doc):
+            f = find(doc, subject)
+            for name, value in fields.items():
+                new = value(f[name]) if callable(value) else value
+                self.assertNotEqual(new, f[name])
+                f[name] = new
+        return self.verdict(with_json(self.runs, "new", edit), "E01", e01=self.ALL)
+
+    def test_the_product_output_matches_every_expected_value(self) -> None:
+        self.assertEqual(len(self.ALL), 6)
+        v = self.verdict(self.runs, "E01", e01=self.ALL)
+        self.assertClean(v)
+        self.assertEqual(len(v.differences), len(self.ALL), v.differences)
+
+    def test_only_the_four_cases_change_declaration_and_only_under_case_sensitive_resolution(self) -> None:
+        declared = {"wrong-case-directory-only-references-stay-unknown": (), "wrong-case-reference": ("B18",),
+                    "wrong-case-file-beneath-wrong-case-directories": ("B18",),
+                    "wrong-case-and-staged-rename-together": ("B18", "B02")}
+        self.assertEqual(set(self.TABLE), set(declared))
+        for name, cats in declared.items():
+            with self.subTest(name):
+                self.assertEqual(dl.effective_declaration(name, cats, None, case_insensitive=True), (cats, None))
+                got, expected = dl.effective_declaration(name, cats, None, case_insensitive=False)
+                self.assertEqual((set(got), expected), ((set(cats) - {"B18"}) | {"E01"}, self.TABLE[name]))
+        for name in ("wrong-case-manifest-evidence", "clean-refs-exact-case"):
+            for insensitive in (True, False):
+                self.assertEqual(dl.effective_declaration(name, ("B18",), None, case_insensitive=insensitive), (("B18",), None))
+
+    def test_the_lookup_sentence_is_refused_by_the_case_insensitive_declarations(self) -> None:
+        self.assertViolation(self.verdict(self.runs), "declares no category")
+        self.assertViolation(self.verdict(self.runs, "B18"), "B18 may change only")
+        self.assertViolation(self.verdict(self.runs, "B18", "B02"), "B02 suggestion does not extend")
+
+    def test_an_incorrect_or_absolute_location_is_refused(self) -> None:
+        for subject, (path, _) in self.ALL.items():
+            for wrong in (path.lower(), path + "/", "handoffs/" + path, "../" + path, "README.md"):
+                with self.subTest(subject=subject, wrong=wrong):
+                    self.assertViolation(self.edited(subject, suggestion=lambda s: s.replace(f"'{path}'", f"'{wrong}'")),
+                                         "is not the expected")
+            for absolute in ("/" + path, "C:/synthetic/" + path, "\\\\server\\share\\" + path):
+                with self.subTest(subject=subject, absolute=absolute):
+                    self.assertViolation(self.edited(subject, suggestion=lambda s: s.replace(f"'{path}'", f"'{absolute}'")),
+                                         "is absolute")
+
+    def test_the_other_convention_is_refused(self) -> None:
+        for subject, (_, convention) in self.ALL.items():
+            with self.subTest(subject):
+                self.assertViolation(self.edited(subject, suggestion=lambda s: s.replace(
+                    dl.E01_CONVENTIONS[convention], dl.E01_CONVENTIONS[self.OTHER[convention]])), "E01 lookup convention")
+
+    def test_any_other_change_is_refused(self) -> None:
+        for subject in self.ALL:
+            for field, value in (("status", "unknown"), ("status", "verified_metadata"), ("message", "referenced file exists")):
+                with self.subTest(subject=subject, field=field, value=value):
+                    self.assertViolation(self.edited(subject, **{field: value}), "E01 may change only the suggestion text")
+            for label, change in (("extra text", lambda s: s + " Extra."), ("other advice", lambda s: "Ignore this." + s),
+                                  ("free text", lambda s: "Something else.")):
+                with self.subTest(subject=subject, label=label):
+                    self.assertViolation(self.edited(subject, suggestion=change), "exactly one lookup sentence")
+
+    def test_expected_values_of_one_case_do_not_cover_another(self) -> None:
+        self.assertViolation(self.verdict(self.runs, "E01", e01=self.TABLE["wrong-case-reference"]), "without the expected lookup")
+
+
 class CompareCase(_Fixtures):
     """Every disallowed difference is a violation."""
 
@@ -961,13 +1048,56 @@ class MutatedSources(unittest.TestCase):
 
     def test_without_the_overlay_a_case_sensitive_file_system_cannot_see_the_mutation(self) -> None:
         # The root cause of the first hosted failure, kept as a test: on a case-sensitive file system the wrong-case
-        # reference does not exist, both products say "stale", and the mutated check is never reached.
+        # reference does not exist, both products say "stale", and the mutated check is never reached. The reference
+        # still differs by its lookup sentence (E01, EXE-DEV-002D); the manifest evidence does not differ at all.
         if scratch_is_case_insensitive():
             self.skipTest("case-insensitive scratch file system: the mutation is visible without the overlay")
-        p, report = self.harness(self.tree(self.CASE_MUTATION), "wrong-case-reference")
+        p, report = self.harness(self.tree(self.CASE_MUTATION), "wrong-case-reference,wrong-case-manifest-evidence")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("| wrong-case-reference | E01 | expected |", report)
         self.assertIn("not required on this platform", report)
         self.assertNotIn("SIMULATED", report)
+
+    # EXE-DEV-002D: the four cases whose declaration depends on the effective resolution, on a REAL case-sensitive scratch.
+    CASE_SENSITIVE_CASES = ",".join(sorted(dl.CASE_SENSITIVE_E01_EXPECTED))
+
+    def _needs_case_sensitive_scratch(self) -> None:
+        if scratch_is_case_insensitive():
+            self.skipTest("case-insensitive scratch file system: these references resolve, so E01 does not apply to them")
+
+    def test_case_sensitive_cases_differ_by_exactly_the_expected_lookup_sentences(self) -> None:
+        self._needs_case_sensitive_scratch()
+        p, report = self.harness(self.tree([]), self.CASE_SENSITIVE_CASES)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr + report)
+        results = json.loads((self.root / f"out{self.counter}" / "m-results.json").read_text(encoding="utf-8"))
+        self.assertEqual({r["case"] for r in results}, set(dl.CASE_SENSITIVE_E01_EXPECTED))
+        for r in results:
+            with self.subTest(r["case"]):
+                self.assertNotIn("B18", r["declared"])
+                want = {f"|{subject}|": f"Looked for '{path}' (relative to the project root; a {dl.E01_CONVENTIONS[convention]})."
+                        for subject, (path, convention) in dl.CASE_SENSITIVE_E01_EXPECTED[r["case"]].items()}
+                # every expected finding changed (none silently lost its sentence); the one other change is the B02 rename
+                lookups = [d for d in r["differences"] if "Possible new location" not in d]
+                self.assertEqual(len(lookups), len(want), r["differences"])
+                self.assertEqual(len(r["differences"]) - len(lookups), 1 if "B02" in r["declared"] else 0)
+                for subject, sentence in want.items():
+                    self.assertEqual(sum(subject in d and sentence in d for d in lookups), 1, (subject, lookups))
+
+    def test_case_sensitive_expectations_catch_a_wrong_location_convention_or_missing_sentence(self) -> None:
+        self._needs_case_sensitive_scratch()
+        returned = "return f\" Looked for '{shown}' (relative"
+        code = "\"evidence_path\": \"a backticked path is not resolved from the handoff's directory\",\n"
+        link = "\"link\": \"a Markdown link is resolved from the handoff's own directory\",\n"
+        for label, old, new, fragment in (
+                ("stored spelling", returned, "return f\" Looked for '{shown.lower()}' (relative", "E01 lookup location"),
+                ("absolute", returned, "return f\" Looked for '/{shown}' (relative", "is absolute"),
+                ("link convention", link, "\"link\": \"a backticked path is not resolved from the handoff's directory\",\n",
+                 "E01 lookup convention"),
+                ("backticked convention", code, "\"evidence_path\": \"a Markdown link is resolved from the handoff's own directory\",\n",
+                 "E01 lookup convention"),
+                ("no sentence for backticked paths", code, "", "not exercised")):
+            with self.subTest(label):
+                self.assertCaught([("preflight.py", old, new)], self.CASE_SENSITIVE_CASES, fragment)
 
 
 def scratch_is_case_insensitive() -> bool:

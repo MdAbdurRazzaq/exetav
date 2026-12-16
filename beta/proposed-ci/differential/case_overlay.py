@@ -2,8 +2,8 @@
 
 Why. The B18 rule ("a wrong-case reference is no longer verified") can change an outcome only where the operating
 system resolves `Docs/Plan.md` to the file stored as `docs/plan.md`: Windows and default macOS volumes. On a
-case-sensitive file system (Linux) that reference does not exist, v0.2.0 and the new source both report it stale, the
-outputs are identical, and a defect that makes the exact-case check accept everything cannot be seen. The first
+case-sensitive file system (Linux) that reference does not exist, v0.2.0 and the new source both report it stale (since
+EXE-DEV-001 the new source adds its lookup sentence, declared as E01), and a defect that makes the exact-case check accept everything cannot be seen. The first
 hosted run showed this: the harness self-test `test_wrong_case_directory_component_becoming_verified_is_caught`
 failed on all three Ubuntu jobs.
 
