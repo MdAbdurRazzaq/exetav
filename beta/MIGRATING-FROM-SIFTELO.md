@@ -41,7 +41,7 @@ installed side by side and removed independently.
 1. Install the Exetav wheel (verify its checksum first, as in `beta/INSTALLATION.md`), ideally into a new virtual environment.
 2. Check `exetav --version` (expected `exetav 0.3.1`) and `python -m exetav --version`.
 3. Run `exetav` on a handoff you already checked with `siftelo`. The exit code, statuses and JSON should match, apart from the
-   changes listed in `beta/RELEASE-NOTES-0.3.0.md`, including changed finding and suggestion text. Review any differences before relying on the result.
+   changes listed in `beta/RELEASE-NOTES-0.3.0.md` and `beta/RELEASE-NOTES-0.3.1.md`, including changed finding and suggestion text. Review any differences before relying on the result.
 4. When satisfied, remove Siftelo: `python -m pip uninstall siftelo` in the environment that holds it.
 
 ## 4. Limits

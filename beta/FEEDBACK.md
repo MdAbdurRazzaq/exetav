@@ -1,6 +1,6 @@
 # Exetav: feedback instructions (written for 0.2.0, published as Siftelo)
 
-> **Version note.** This document describes Exetav `0.3.1` (release preparation; not yet published). Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. Say in your report whether it concerns Exetav 0.3.0 or the earlier Siftelo 0.2.0.
+> **Version note.** This document describes Exetav `0.3.1`. Publication status: see the project's GitHub releases page. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. Say in your report whether it concerns Exetav 0.3.0 or the earlier Siftelo 0.2.0.
 
 Thank you for testing Exetav. Feedback is most useful when it is specific and when it is safe to share.
 
@@ -51,7 +51,7 @@ shared in full.
 ## Feedback template
 
 ```markdown
-Version (Exetav 0.3.0, or the published Siftelo 0.2.0 prerelease v0.2.0):
+Version (Exetav 0.3.1, or the published Siftelo 0.2.0 prerelease v0.2.0):
 Install route: source tree / wheel / other
 OS and version:
 Python version:

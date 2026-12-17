@@ -1,6 +1,6 @@
 # Exetav: installation (0.2.0 was published as Siftelo)
 
-> **Version note.** This document describes Exetav `0.3.1` (release preparation; not yet published). Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. Sections 1 to 8 give the Exetav 0.3.0 install and verification steps and, where marked, the historical Siftelo 0.2.0 steps. Section 9 is for reviewers who were handed files directly.
+> **Version note.** This document describes Exetav `0.3.1`. Publication status: see the project's GitHub releases page. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. Sections 1 to 8 give the Exetav 0.3.0 install and verification steps and, where marked, the historical Siftelo 0.2.0 steps. Section 9 is for reviewers who were handed files directly.
 >
 
 > **Naming (EXE-DEV-011).** The product is now **Exetav**. The published 0.2.0 was released as Siftelo, so the 0.2.0 file and command names (`siftelo-0.2.0-...`, `siftelo`, `python -m siftelo`) are kept where these instructions install or run that release. The Exetav candidate provides only `exetav` and `python -m exetav`: it has no `siftelo` command, module or import, so use `exetav` wherever you run the candidate. Moving between the two distributions is explained in `beta/MIGRATING-FROM-SIFTELO.md`.
@@ -9,7 +9,7 @@
 
 1. Get `exetav-0.3.1-py3-none-any.whl` and `SHA256SUMS.txt` from the `v0.3.1` release on the project's
    [GitHub releases page](https://github.com/MdAbdurRazzaq/exetav/releases), into one new folder. If the release or the files are not
-   there, there is nothing to install yet. Use no copy from any other source. No package-index install is described here.
+   there, no release is available from this document. Use no copy from any other source. This document does not describe a package-index install.
 2. Verify the wheel against `SHA256SUMS.txt` and install it into a new virtual environment offline
    (`pip install --no-index --no-deps`). The exact Windows and Linux commands are in `README.md` ("Install"). **Do not install if the check fails.**
 3. Check: `exetav --version` prints `exetav 0.3.1`, and `python -m exetav --version` prints the same. The wheel provides only `exetav`

@@ -163,6 +163,5 @@ report content is the `suggestion` text of a `stale` missing-reference finding. 
 generic advice, `Looked for '<path>' (relative to the project root; ...)`, which names the location the check
 looked up. The generic advice stays first, and a rename suggestion or fragment hint follows it unchanged.
 
-No sentence is added when the path is longer than 200 characters, when the path is rejected, or for a manifest
-evidence finding. A consumer that matches the whole `suggestion` string must match its prefix instead, because the
+No sentence is added when the displayed path is empty or `.`, is absolute, contains a `..` segment, or is longer than 200 characters; when the path is rejected; or for a manifest evidence finding. A consumer that matches the whole `suggestion` string must match its prefix instead, because the
 sentence can change with the reference's spelling.

@@ -3,8 +3,7 @@
 **Ground your next move.** 0.3.1 is a small follow-up to 0.3.0. It makes the missing-reference advice say where Exetav
 looked, fixes how a POSIX file name with a literal backslash is shown, and records the repository address. These notes
 describe the version; they do not state where it is published. Release files, when a `v0.3.1` release exists, are its
-assets on the project's GitHub releases page (`README.md`, "Install"). **0.3.1 is in release preparation: it is not
-published, and no release page, package-index project or PyPI upload exists for it.**
+assets on the project's GitHub releases page (`README.md`, "Install"). Publication status is given by the project's GitHub releases page; this document does not describe a package-index install.
 
 ## Summary
 
@@ -39,7 +38,7 @@ as before.
 
 ### 3. Long lookup locations
 
-If the displayed lookup location is longer than 200 characters, the sentence is left out, so the advice stays short.
+The sentence is left out when the displayed location is empty or `.`, is absolute, contains a `..` segment, or is longer than 200 characters, so the advice stays short.
 The finding keeps its status and every other field.
 
 ### 4. Repository address in the package metadata
@@ -72,8 +71,7 @@ well. See `beta/LIMITATIONS.md`, L-39. The exact cause of the earlier hosted Win
   unit suite, the CI-tool tests, the differential harness self-tests, the 34-case differential against v0.2.0 (native and
   simulated case-insensitive resolution), packaging, reproducibility checks and offline installation. The Git 2.32.0
   job was not requested for that run.
-- **The release commit** has its own hosted validation, which is still to be run, including the Git 2.32.0 job.
-  Until it passes, nothing in these notes claims that the release commit was validated.
+- **The tagged release commit** must pass its own hosted validation, including the Git 2.32.0 job, before publication. Until a run of that commit passes, these notes do not claim that it was validated.
 - **Known gaps.** An independent reviewer ran native Linux checks on the validation commit `4eac4f7` (the focused
   diagnostic module, the targeted expectation and overlay tests, the four corpus fixtures and the harness module). The
   complete native differential was not run there, because the v0.2.0 baseline was not available to the reviewer.

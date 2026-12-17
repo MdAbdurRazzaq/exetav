@@ -1,6 +1,6 @@
 # Exetav build procedure and reproducibility scope
 
-Status: written in SIF-DEV-003 for Exetav `0.3.0`. It documents how the wheel and the source distribution are
+Status: written in SIF-DEV-003 for Exetav `0.3.0`; the same procedure applies to 0.3.1 (EXE-DEV-003). It documents how the wheel and the source distribution are
 built, and exactly what "reproducible" means for them. It does not publish anything.
 
 ## 1. Short version

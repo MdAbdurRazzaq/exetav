@@ -1,6 +1,6 @@
 # Exetav: security guidance (written for 0.2.0, published as Siftelo)
 
-> **Version note.** This document describes Exetav `0.3.1` (release preparation; not yet published). Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. Exetav 0.3.0 adds one Git status option (`-z`) to the allowlisted status command and no other command. The guidance below applies to it unchanged.
+> **Version note.** This document describes Exetav `0.3.1`. Publication status: see the project's GitHub releases page. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. Exetav 0.3.0 adds one Git status option (`-z`) to the allowlisted status command and no other command. The guidance below applies to it unchanged.
 
 ## 1. Read this first
 

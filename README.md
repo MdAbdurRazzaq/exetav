@@ -29,10 +29,7 @@ checks these behaviours for the cases it covers. It uses only the Python standar
 **New here?** Start with [`beta/START-HERE-EXETAV.md`](beta/START-HERE-EXETAV.md): install, a synthetic
 demonstration and the expected results, for Windows and Linux.
 
-**Version: Exetav 0.3.1 (release preparation; not yet published).** This document describes Exetav 0.3.1. Release files, when a `v0.3.1` GitHub release exists, are the assets
-on the project's [GitHub releases page](https://github.com/MdAbdurRazzaq/exetav/releases). The repository is `MdAbdurRazzaq/exetav` (renamed from `siftelo`; the change was approved for 0.3.1). This document does not state that any release page, package-index project or website exists:
-look at the releases page. It does not describe a PyPI install, because none is established. Hosted validation of the 0.3.1 validation commit `4eac4f7` is
-described under "Tested and untested"; this README does not claim that a full hosted matrix has passed at one final commit.
+**Version: Exetav 0.3.1.** This document describes Exetav 0.3.1. Release files are assets on the project's [GitHub releases page](https://github.com/MdAbdurRazzaq/exetav/releases); that page states which releases have been published, and this document does not. The repository is `MdAbdurRazzaq/exetav` (renamed from `siftelo`). The JSON schema, verdicts and exit codes are unchanged from 0.3.0; the advisory suggestion text of a missing reference changes, as described in [`beta/RELEASE-NOTES-0.3.1.md`](beta/RELEASE-NOTES-0.3.1.md). This document does not describe a package-index install. Hosted validation results are described under "Tested and untested", each with the commit it ran at; a result for one commit does not validate another commit.
 The changes since Siftelo 0.2.0 are in [`beta/RELEASE-NOTES-0.3.0.md`](beta/RELEASE-NOTES-0.3.0.md), and those since 0.3.0 in [`beta/RELEASE-NOTES-0.3.1.md`](beta/RELEASE-NOTES-0.3.1.md); how the release files are built is
 in [`beta/BUILD-PROCEDURE.md`](beta/BUILD-PROCEDURE.md).
 
@@ -59,15 +56,14 @@ repository safe to open, and a result is not a security decision or an approval.
 Get the files from the [`v0.3.1` release on the project's GitHub releases page](https://github.com/MdAbdurRazzaq/exetav/releases): download
 `exetav-0.3.1-py3-none-any.whl` (the wheel, required) and `SHA256SUMS.txt` into one new folder. The source distribution
 (`exetav-0.3.1.tar.gz`) is optional and is verified separately. **Use only files from that release.** If the release or these files are not
-there, there is nothing to install yet; do not use a copy from any other source, and do not install from a package index, because no
-package-index project is established by this document. Do not mix these files with the Siftelo 0.2.0 files.
+there, no release is available from this document: do not use a copy from any other source, and do not install from a package index (this document does not describe one). Do not mix these files with the Siftelo 0.2.0 files.
 
 **Do not install the wheel unless the check below succeeds. If a hash does not match, do not install that file.**
 
 Windows (PowerShell), in the folder that holds the files:
 
 ```powershell
-$line = Get-Content .\SHA256SUMS.txt | Where-Object { $_ -match 'exetav-0\.3\.0-py3-none-any\.whl$' }
+$line = Get-Content .\SHA256SUMS.txt | Where-Object { $_ -match 'exetav-0\.3\.1-py3-none-any\.whl$' }
 $expected = ($line -split '\s+')[0]
 $actual = (Get-FileHash -Algorithm SHA256 .\exetav-0.3.1-py3-none-any.whl).Hash
 if ($line -and $actual -eq $expected) { 'WHEEL OK' } else { 'WHEEL MISMATCH: do not install' }
@@ -83,7 +79,7 @@ python -m venv .venv
 Linux (bash), in the folder that holds the files:
 
 ```bash
-grep 'exetav-0\.3\.0-py3-none-any\.whl$' SHA256SUMS.txt | sha256sum -c -
+grep 'exetav-0\.3\.1-py3-none-any\.whl$' SHA256SUMS.txt | sha256sum -c -
 ```
 
 ```bash
@@ -330,7 +326,7 @@ identifiers in reports and test comments are kept as references.
 
 ## Tested and untested
 
-**Exetav 0.3.1 (release preparation, EXE-DEV-003).** Hosted run [50000515981](https://github.com/MdAbdurRazzaq/exetav/actions/runs/50000515981) at the validation commit `4eac4f7` (before the version declaration and the metadata links): all 11 standard jobs passed (Windows, Ubuntu and macOS, Python 3.11 to 3.13; the macOS arm64 Python 3.13 job included). The Git 2.32.0 job was not requested. That run is not a validation of the release commit; the release commit has its own hosted validation, still to be run.
+**Exetav 0.3.1 hosted validation.** Run [50000515981](https://github.com/MdAbdurRazzaq/exetav/actions/runs/50000515981) at the commit `4eac4f7` (before the version declaration and the metadata links) passed all 11 standard jobs: Windows, Ubuntu and macOS on Python 3.11 to 3.13, including macOS arm64 Python 3.13. The Git 2.32.0 job was not requested for that run. The tagged release commit must pass its own hosted validation, including the Git 2.32.0 job, before publication; this README does not claim that it has.
 
 **Exetav 0.3.0 results.** Earlier development runs below used `0.3.0rc1`; the final version change affects version reporting, not verification behavior.
 
@@ -455,7 +451,7 @@ Standard `unittest`, using temporary synthetic Git repositories:
 python -m unittest discover -s tests
 ```
 
-The suite contains 839 tests at `4eac4f7` (799 at 0.3.0; 782 at the accepted baseline plus 17 identity and namespace tests in `tests/test_exe_dev011_identity.py`; 765 at SIF-DEV-010; 725 at SIF-DEV-005A; 713 before SIF-DEV-005; 465 in 0.2.0). Tests that need one platform are skipped on the other. On the Windows 11 machine
+The suite contains 839 tests in 0.3.1 (799 at 0.3.0; 782 at the accepted baseline plus 17 identity and namespace tests in `tests/test_exe_dev011_identity.py`; 765 at SIF-DEV-010; 725 at SIF-DEV-005A; 713 before SIF-DEV-005; 465 in 0.2.0). Tests that need one platform are skipped on the other. On the Windows 11 machine
 used for the candidate (agent-reported), the 5 POSIX permission-bit tests are skipped and the 4 tests that remove access
 with a Windows ACL run. The accepted v0.2.0 independent Linux validation (Linux, Python 3.13.5, Git 2.47.3, unprivileged
 account) ran the 5 POSIX permission-bit tests, and they passed; its 5 skips were Windows-only tests (see "Tested and
