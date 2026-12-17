@@ -1,6 +1,6 @@
 # Contributing to Exetav
 
-This source tree is Exetav `0.3.0`. The earlier releases, Siftelo 0.2.0 (GitHub prerelease `v0.2.0`) and 0.1.0, were published under the old name and are historical.
+This source tree is Exetav `0.3.1`. The earlier releases, Siftelo 0.2.0 (GitHub prerelease `v0.2.0`) and 0.1.0, were published under the old name and are historical.
 GitHub Issues are open for feedback; say which version you used. This file does not state which versions have a release page: check the project's GitHub releases page. Contributions follow the proposal-first rule below.
 
 ## Feedback and bug reports

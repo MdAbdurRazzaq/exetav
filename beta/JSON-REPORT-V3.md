@@ -155,3 +155,14 @@ documented cases (see `beta/LIMITATIONS.md`):
 
 Version 2 is what the published 0.1.0 release emits; version 3 is emitted from 0.2.0. Consumers that match the `schema` string should keep
 doing so. Migrate to version 3 by applying the rules above, not by changing the schema check.
+
+## 0.3.1: suggestion text only
+
+Version 0.3.1 keeps `schema_version` 3, every key, every status and every exit-code meaning. The only change to
+report content is the `suggestion` text of a `stale` missing-reference finding. It gains one sentence after the
+generic advice, `Looked for '<path>' (relative to the project root; ...)`, which names the location the check
+looked up. The generic advice stays first, and a rename suggestion or fragment hint follows it unchanged.
+
+No sentence is added when the path is longer than 200 characters, when the path is rejected, or for a manifest
+evidence finding. A consumer that matches the whole `suggestion` string must match its prefix instead, because the
+sentence can change with the reference's spelling.

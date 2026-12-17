@@ -1,10 +1,12 @@
-# Exetav limitations and open issues (public 0.2.0 as Siftelo; local release candidate 0.3.0)
+# Exetav limitations and open issues (public 0.2.0 as Siftelo; 0.3.1 in release preparation)
 
-> **Version note.** This document describes Exetav `0.3.0`. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. Rows and issues marked "0.3.0" describe Exetav 0.3.0. Everything else describes the earlier Siftelo 0.2.0 and 0.1.0 and is kept as recorded.
+> **Version note.** This document describes Exetav `0.3.1` (release preparation; not yet published). Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. Rows and issues marked "0.3.0" describe Exetav 0.3.0. Everything else describes the earlier Siftelo 0.2.0 and 0.1.0 and is kept as recorded.
 Claims here reflect what was tested. Anything not listed as tested is untested. Results labelled 0.1.0 are historical
 results for the published release and are kept as they were.
 
 ## 1. Tested and untested
+
+**Exetav 0.3.1 (EXE-DEV-003, release preparation).** Hosted run 50000515981 at `4eac4f7` (the validation commit, before the version declaration and the metadata links): all 11 standard jobs passed, with the differential, its self-tests, the symlink and aliased-path tests and the packaging checks passing on each. The Git 2.32.0 job was not requested. The release commit itself has not been validated by hosted runs yet.
 
 **Exetav 0.3.0 (these results were recorded as 0.3.0rc1 in SIF-DEV-003, corrected in SIF-DEV-005).** Windows 11, Python 3.13.3, Git 2.52.0 (agent-reported):
 725 tests, 708 passed, 17 skipped, 0 failures; the extracted sdist ran the same 725 (18 skipped, see `README.md`); 34-case differential against the

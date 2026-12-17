@@ -190,3 +190,14 @@ On a case-insensitive file system (the default on Windows and macOS) a reference
 exact spelling on disk. A mismatch is `stale`; a path whose spelling cannot be established (for example a directory
 that cannot be listed, or a name that cannot be compared safely) is `unknown`. A reference to a directory is not
 inspected and stays `unknown` whatever its letter case. See `beta/LIMITATIONS.md`.
+
+## 11. Path conventions (0.3.1)
+
+A Markdown link is resolved from the handoff's own directory. A backticked path is always resolved from the project
+root. Write the same path form that the rule for its kind expects, or the check reports the reference as missing and
+names the location it looked up.
+
+For a handoff at `.handoff/handoff.md`, a link `[A](evidence/a.txt)` is looked up at `.handoff/evidence/a.txt`; the
+backticked path `` `evidence/a.txt` `` is looked up at `evidence/a.txt`. Use `../evidence/a.txt` in the link, or the
+root-relative form in backticks, to point at the file. On POSIX a backslash in a backticked path is a literal file-name
+character, and the message says so.

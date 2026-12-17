@@ -9,9 +9,9 @@ point Exetav at a repository you do not control.
 
 ## Supported versions
 
-**Exetav 0.3.0** is the version this source tree describes. A version is supported once it has a release on the project's [GitHub releases page](https://github.com/MdAbdurRazzaq/siftelo/releases); this file does not state which releases exist.
+**Exetav 0.3.1** is the version this source tree describes. A version is supported once it has a release on the project's [GitHub releases page](https://github.com/MdAbdurRazzaq/siftelo/releases); this file does not state which releases exist.
 
-Siftelo 0.2.0 (the [`v0.2.0` GitHub prerelease](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0), published under the old name) is a historical release. Report problems against Exetav 0.3.0 where you can reproduce them there, and say which version you used.
+Siftelo 0.2.0 (the [`v0.2.0` GitHub prerelease](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0), published under the old name) is a historical release. Report problems against Exetav 0.3.1 where you can reproduce them there, and say which version you used.
 
 The published 0.1.0 early beta ([`v0.1.0`](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.1.0)) remains
 published and is not withdrawn. It receives no backported fixes. No earlier version has
