@@ -29,6 +29,9 @@ done only when the owner has verified it or approved it in writing.
 
 ## Exetav 0.3.0 release candidate: decisions still open (opened as SIF-DEV-003, updated in EXE-DEV-012)
 
+> **Historical.** This section records the 0.3.0 candidate, including its 11-configuration requirement. It is not the
+> current requirement: 0.3.1 required 12 configurations (`beta/CI-PLAN.md`).
+
 Nothing below has been done. Each item needs an explicit owner approval.
 
 1. Review `beta/RELEASE-NOTES-0.3.0.md` (draft) and the intentional behaviour changes in it.

@@ -186,6 +186,9 @@ Intended next hosted run: one dispatch with `include_macos` and `include_git_flo
 
 ## Hosted results after SIF-DEV-005 (recorded in SIF-DEV-010)
 
+> **Historical.** The 11-configuration matrix and requirement in this section applied to the 0.3.0 candidate. The 0.3.1
+> release required 12 (see "Exetav 0.3.1 release validation" below).
+
 These three results are accepted results stated in the SIF-DEV-010 authorisation. They were not re-queried from GitHub in this workspace,
 so the table is a record of what was stated, not an independent verification.
 
@@ -212,12 +215,16 @@ the [`v0.3.1` GitHub prerelease](https://github.com/MdAbdurRazzaq/exetav/release
 ## Jobs cancelled by the infrastructure before they ran
 
 A hosted job can be cancelled because no runner picks it up. It then has tested nothing: the run is incomplete and the
-release stays blocked. A targeted retry is allowed only when **all** of these are true:
+release stays blocked. A targeted retry is allowed only when **all** of these are true, checked **before** retrying for
+**every** job the retry command would run again:
 
 1. The job's conclusion is `cancelled`, it ran **no step** and was assigned no runner, and GitHub's annotation gives an
    infrastructure reason (for example "not acquired by Runner of type hosted").
 2. No job in the run **failed**. A job that executed any step is not covered, whatever its conclusion.
-3. The owner authorises the retry, naming the run and the jobs.
+3. The owner specifically authorises the retry, naming the run and each of those jobs.
+
+`gh run rerun <run-id> --failed` takes every failed or cancelled job in the run. Use it only if each of them has been
+checked and named; otherwise do not use it. If any one job does not qualify or is not authorised, do not retry it.
 
 Then:
 
