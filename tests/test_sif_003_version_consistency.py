@@ -38,9 +38,9 @@ class VersionConsistency(unittest.TestCase):
     def test_version_is_canonical_pep_440(self):
         self.assertRegex(pyproject_version(), CANONICAL)
 
-    def test_version_is_the_final_zero_three_zero(self):
-        # EXE-DEV-012: the local release candidate carries the final version string. A later version change is a visible, reviewed edit of this test.
-        self.assertEqual(pyproject_version(), "0.3.0")
+    def test_version_is_the_final_zero_three_one(self):
+        # EXE-DEV-003: the release-preparation version. A later version change is a visible, reviewed edit of this test.
+        self.assertEqual(pyproject_version(), "0.3.1")
 
     def test_cli_reports_the_same_version(self):
         from exetav import cli

@@ -38,7 +38,7 @@ PINNED_SHA256 = "68a841da3c4389847ecd3301c25eb7e4a51d07edf5f0168615ad6179e3a8362
 def evidence(directory: Path, *, passed: bool = True, with_sums: bool = True, inventories: int = 2) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     if with_sums:
-        (directory / "SHA256SUMS.txt").write_text("aa  exetav-0.3.0-py3-none-any.whl\n", encoding="utf-8")
+        (directory / "SHA256SUMS.txt").write_text("aa  exetav-0.3.1-py3-none-any.whl\n", encoding="utf-8")
     report = {"status": "passed" if passed else "failed", "tests": [
         {"label": "unit tests, repository", "ran": 5, "counts": {"skipped": 1}, "seconds": 1.0}], "reproducibility": {},
         "failure": None if passed else "unit tests, repository: expected exit 0, got 1"}
