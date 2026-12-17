@@ -1,8 +1,8 @@
 # Exetav 0.3.1: release notes
 
 **Ground your next move.** 0.3.1 is a small follow-up to 0.3.0. It makes the missing-reference advice say where Exetav
-looked, fixes how a POSIX file name with a literal backslash is shown, and records the repository address. These notes
-describe the version; they do not state where it is published. Release files, when a `v0.3.1` release exists, are its
+looked, fixes how a POSIX file name with a literal backslash is shown, and records the repository address. It is published as a
+GitHub prerelease (see "Validation status"). Release files, when a `v0.3.1` release exists, are its
 assets on the project's GitHub releases page (`README.md`, "Install"). Publication status is given by the project's GitHub releases page; this document does not describe a package-index install.
 
 ## Summary
@@ -65,18 +65,19 @@ well. See `beta/LIMITATIONS.md`, L-39. The exact cause of the earlier hosted Win
 
 ## Validation status
 
-- **Validation commit `4eac4f7`** (before the version declaration and the metadata links), hosted run
-  [50000515981](https://github.com/MdAbdurRazzaq/exetav/actions/runs/50000515981): all 11 standard jobs passed. These
-  are the Windows, Ubuntu and macOS jobs on Python 3.11 to 3.13, including macOS arm64 Python 3.13. Each job ran the
-  unit suite, the CI-tool tests, the differential harness self-tests, the 34-case differential against v0.2.0 (native and
-  simulated case-insensitive resolution), packaging, reproducibility checks and offline installation. The Git 2.32.0
-  job was not requested for that run.
-- **The tagged release commit** must pass its own hosted validation, including the Git 2.32.0 job, before publication. Until a run of that commit passes, these notes do not claim that it was validated.
-- **Known gaps.** An independent reviewer ran native Linux checks on the validation commit `4eac4f7` (the focused
-  diagnostic module, the targeted expectation and overlay tests, the four corpus fixtures and the harness module). The
-  complete native differential was not run there, because the v0.2.0 baseline was not available to the reviewer.
-- Earlier runs (0.3.0 and the diagnostics candidate) are recorded in `README.md` and `beta/LIMITATIONS.md`; the 0.3.0
-  notes are in `beta/RELEASE-NOTES-0.3.0.md`.
+Updated after publication. The copy of these notes at tag `v0.3.1` was written before the release commit was validated.
+
+- **Released commit `2489639d63aa798be144dc244b75841cc9d06a65`**, [run 50066598501](https://github.com/MdAbdurRazzaq/exetav/actions/runs/50066598501): all 12 configurations passed, across two attempts.
+  Attempt 1 passed ten. The macOS Apple silicon jobs on Python 3.11 and 3.13 were cancelled by GitHub without a runner,
+  before any step ran; an owner-approved second attempt ran only those two, and both passed. The Git 2.32.0 job is
+  included.
+- **Publication.** The files are assets of the [`v0.3.1` GitHub prerelease](https://github.com/MdAbdurRazzaq/exetav/releases/tag/v0.3.1) (2026-12-17).
+- **Reproducibility.** The released wheel is byte-identical to the hosted Windows wheels. The source distribution matches
+  them by member content, not by archive bytes. Linux and macOS wheels of the same commit differ in bytes.
+- **Linux install of the released wheel.** ChatGPT reported installing it and verifying `exetav` and
+  `python -m exetav`. That was not produced in this workspace.
+- Earlier runs, including [50000515981](https://github.com/MdAbdurRazzaq/exetav/actions/runs/50000515981) at `4eac4f7`,
+  are recorded in `README.md` and `beta/LIMITATIONS.md`.
 
 ## Files
 

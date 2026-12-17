@@ -202,3 +202,30 @@ source (`src/exetav/textio.py` (then `src/siftelo/textio.py`) is new; `preflight
 **Required before any release:** after the final identity and the release candidate are approved, one hosted run of the full matrix
 (`include_macos` and `include_git_floor` both true, 11 jobs) at the final commit, with the run id and the eleven job results recorded.
 The cause of the first-run macOS findings (L-31, L-32) was never established; passing macOS jobs do not explain it.
+
+## Exetav 0.3.1 release validation (recorded after publication)
+
+[run 50066598501](https://github.com/MdAbdurRazzaq/exetav/actions/runs/50066598501) at commit `2489639d63aa798be144dc244b75841cc9d06a65` with `include_macos` and `include_git_floor` true: all 12
+configurations passed. Attempt 1 passed ten; the two cancelled macOS Apple silicon jobs passed in attempt 2. Released as
+the [`v0.3.1` GitHub prerelease](https://github.com/MdAbdurRazzaq/exetav/releases/tag/v0.3.1). The sections above are earlier records and are kept as written.
+
+## Jobs cancelled by the infrastructure before they ran
+
+A hosted job can be cancelled because no runner picks it up. It then has tested nothing: the run is incomplete and the
+release stays blocked. A targeted retry is allowed only when **all** of these are true:
+
+1. The job's conclusion is `cancelled`, it ran **no step** and was assigned no runner, and GitHub's annotation gives an
+   infrastructure reason (for example "not acquired by Runner of type hosted").
+2. No job in the run **failed**. A job that executed any step is not covered, whatever its conclusion.
+3. The owner authorises the retry, naming the run and the jobs.
+
+Then:
+
+- Retry once, in the same run, at the same commit and with the same inputs: `gh run rerun <run-id> --failed`, or
+  `gh run rerun --job <job-id>` for one job. Do not dispatch a new workflow or change the candidate.
+- Check that the new attempt executed only the authorised jobs, and read their logs against the usual criteria.
+- Keep the first attempt's record. Report the result as passing across two attempts, not as one clean run.
+- If a retried job is cancelled again or fails, stop. Any further retry needs a new owner decision.
+
+**A test failure is never waived** by this procedure, and it never turns a failed check into an infrastructure problem.
+Every required configuration must have a successful result before publication.

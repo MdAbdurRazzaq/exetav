@@ -65,6 +65,13 @@ workspace. It is consistent with the hosted Linux wheels of run 46499949582 diff
 | Wheel hash stays the same after a later commit | **No.** The build time stamp is the commit time, so a new commit changes the zip timestamps. A local build's hash is not the release's hash |
 | Source distribution archive bytes | **Not reproducible** (L-23): tar member times and the gzip header carry build time. Member names and contents matched in the EXE-DEV-012 scratch builds, but some modes and timestamps differed; the canonical build must check the actual archive inventory |
 
+**Exetav 0.3.1, observed** (commit `2489639`, [run 50066598501](https://github.com/MdAbdurRazzaq/exetav/actions/runs/50066598501) and the release build):
+
+- *Wheel bytes:* the Windows release build and the three hosted Windows jobs gave the same wheel
+  (`ff2616d4...`, the released file). The hosted Linux and macOS jobs gave another (`f920720d...`).
+- *Source distribution content:* the member digest (names, types, modes, sizes and contents) was `714dbb6f...` on Windows,
+  release build included, and `84157706...` on Linux and macOS. The archive bytes differed in every build.
+
 ## 5. Release rule
 
 Publish only the retained, verified artifacts of an explicitly approved canonical build from the exact validated commit.
@@ -86,7 +93,8 @@ leaves no downloadable file to publish, and a file built later on another machin
 from LF sources with a fixed `SOURCE_DATE_EPOCH`; the source distribution archive is not, L-23).
 
 **Proposal, requiring separate owner approval; nothing here is enabled and no workflow is changed.**
-1. Choose one exact final commit and have the hosted validation pass at that commit (all 11 configurations).
+1. Choose one exact final commit and have the hosted validation pass at that commit (all 12 configurations since 0.3.1;
+   for jobs cancelled before they ran, see `beta/CI-PLAN.md`, "Jobs cancelled by the infrastructure before they ran").
 2. In a separately approved step, run the full build driver from that commit's LF export, with the hash-pinned setuptools 84.2.1
    and `SOURCE_DATE_EPOCH` set to the commit time. Select the exact wheel and sdist retained by that validated build, and record their hashes.
 3. Retain those files (for example as a workflow artifact with a stated retention period, or as the GitHub release assets of the run that

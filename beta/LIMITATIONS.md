@@ -1,12 +1,17 @@
 # Exetav limitations and open issues (public 0.2.0 as Siftelo; Exetav 0.3.0 and 0.3.1)
 
-> **Version note.** This document describes Exetav `0.3.1`. Publication status: see the project's GitHub releases page. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. Rows and issues marked "0.3.0" describe Exetav 0.3.0. Everything else describes the earlier Siftelo 0.2.0 and 0.1.0 and is kept as recorded.
+> **Version note.** This document describes Exetav `0.3.1`. Publication status: see the project's GitHub releases page. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Exetav 0.3.1 is published as the [`v0.3.1` GitHub prerelease](https://github.com/MdAbdurRazzaq/exetav/releases/tag/v0.3.1); its hosted results are in section 1. Other hosted-validation results apply only to the commit each names. Rows and issues marked "0.3.0" describe Exetav 0.3.0. Everything else describes the earlier Siftelo 0.2.0 and 0.1.0 and is kept as recorded.
 Claims here reflect what was tested. Anything not listed as tested is untested. Results labelled 0.1.0 are historical
 results for the published release and are kept as they were.
 
 ## 1. Tested and untested
 
-**Exetav 0.3.1 hosted validation.** Run 50000515981 at `4eac4f7` (before the version declaration and the metadata links) passed all 11 standard jobs. The differential, its self-tests and the packaging checks passed in each job, and the Windows symlink tests ran on the Windows jobs. The Git 2.32.0 job was not requested. The tagged release commit has not yet been validated by a hosted run; it must pass one, including the Git 2.32.0 job, before publication.
+**Exetav 0.3.1 hosted validation.** All 12 configurations, including Git 2.32.0, passed at the released commit `2489639d63aa798be144dc244b75841cc9d06a65` in [run 50066598501](https://github.com/MdAbdurRazzaq/exetav/actions/runs/50066598501). Attempt 1 passed ten; two macOS Apple silicon jobs (Python 3.11 and 3.13) never received a runner and ran, and passed, in an owner-approved second attempt limited to them. The differential, its self-tests, the packaging checks and offline installation passed in each job, and the Windows symlink tests ran on the Windows jobs.
+
+**What this does not establish for 0.3.1.**
+- The released wheel was built on Windows and is byte-identical to the hosted Windows wheels. Linux and macOS builds of the same commit differ in wheel bytes. The source distribution matches by member content within an operating system family; its archive bytes are not reproducible (L-23).
+- ChatGPT reported installing the released wheel on Linux and verifying `exetav` and `python -m exetav`. That was not produced in this workspace. The released files were not installed on macOS.
+- Hosted Windows runners do not enforce some access restrictions, so three permission tests are skipped there. They ran in the local Windows release build.
 
 **Exetav 0.3.0 (these results were recorded as 0.3.0rc1 in SIF-DEV-003, corrected in SIF-DEV-005).** Windows 11, Python 3.13.3, Git 2.52.0 (agent-reported):
 725 tests, 708 passed, 17 skipped, 0 failures; the extracted sdist ran the same 725 (18 skipped, see `README.md`); 34-case differential against the
