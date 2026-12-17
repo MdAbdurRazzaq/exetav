@@ -60,7 +60,7 @@ class PackagingIdentity(unittest.TestCase):
 
     def test_project_urls_still_point_at_the_live_repository(self):
         for url in _pyproject()["project"]["urls"].values():
-            self.assertIn("github.com/MdAbdurRazzaq/siftelo", url)
+            self.assertIn("github.com/MdAbdurRazzaq/exetav", url)
             self.assertNotIn("marshtechnologies.com", url)
 
     def test_the_old_name_survives_in_source_only_as_the_schema_identifier(self):

@@ -24,11 +24,11 @@ dependencies = []  # standard library only
 
 [project.urls]
 # Public repository links only; no personal contact details (SIF-DEV-003). These point at the repository that is live
-# today (MdAbdurRazzaq/siftelo). They change only when the repository migration is authorised (EXE-DEV-011).
-Homepage = "https://github.com/MdAbdurRazzaq/siftelo"
-Source = "https://github.com/MdAbdurRazzaq/siftelo"
-Issues = "https://github.com/MdAbdurRazzaq/siftelo/issues"
-Security = "https://github.com/MdAbdurRazzaq/siftelo/blob/main/SECURITY.md"
+# today (MdAbdurRazzaq/exetav, renamed from siftelo; the migration was approved for 0.3.1 in EXE-DEV-003).
+Homepage = "https://github.com/MdAbdurRazzaq/exetav"
+Source = "https://github.com/MdAbdurRazzaq/exetav"
+Issues = "https://github.com/MdAbdurRazzaq/exetav/issues"
+Security = "https://github.com/MdAbdurRazzaq/exetav/blob/main/SECURITY.md"
 
 [project.scripts]
 exetav = "exetav.cli:main"
