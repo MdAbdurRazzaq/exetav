@@ -53,6 +53,9 @@ from pathlib import Path
 GIT_TIMEOUT_SECONDS = 10
 MAX_OUTPUT_BYTES = 256 * 1024
 MAX_CHANGED_FILES_REPORTED = 200
+# A `.git` pointer is one line naming a directory (EXE-DEV-006B). The bound is far above any usable path.
+MAX_GITFILE_BYTES = 64 * 1024
+_GITFILE_PREFIX = b"gitdir: "
 
 _NEUTRALISING_OPTIONS = ("-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false")
 
@@ -257,6 +260,29 @@ def _inside(path: Path, root: Path) -> bool:
         return False
 
 
+def _read_gitfile_target(dotgit: Path) -> str:
+    """The target named by a `.git` pointer file, exactly as Git reads it, using bounded memory.
+
+    Git takes everything after `gitdir: ` and removes only trailing CR and LF. The same is done here, so
+    that the target judged against the root is the target Git would follow: nothing is trimmed, cut or
+    re-encoded. A file over `MAX_GITFILE_BYTES` is refused rather than read in part, and a target that
+    still holds a line end or a NUL byte is refused.
+    """
+    with dotgit.open("rb") as handle:
+        data = handle.read(MAX_GITFILE_BYTES + 1)
+    if len(data) > MAX_GITFILE_BYTES:
+        raise GitError(f".git pointer file is larger than {MAX_GITFILE_BYTES} bytes")
+    if not data.startswith(_GITFILE_PREFIX):
+        raise GitError("unrecognised .git pointer file")
+    target = data[len(_GITFILE_PREFIX):].rstrip(b"\r\n")
+    if not target or any(byte in target for byte in (b"\r", b"\n", b"\0")):
+        raise GitError("unrecognised .git pointer file")
+    try:
+        return os.fsdecode(target)
+    except UnicodeDecodeError as exc:
+        raise GitError(".git pointer file names a path that cannot be decoded") from exc
+
+
 def _metadata_location(dotgit: Path) -> Path:
     """Where the repository metadata lives, read without running Git.
 
@@ -266,10 +292,7 @@ def _metadata_location(dotgit: Path) -> Path:
     if dotgit.is_dir():
         return _real(dotgit)
     if dotgit.is_file():
-        head = dotgit.read_bytes()[:4096].decode("utf-8", errors="replace").splitlines()[:1]
-        if not head or not head[0].startswith("gitdir:"):
-            raise GitError("unrecognised .git pointer file")
-        target = Path(head[0][len("gitdir:"):].strip())
+        target = Path(_read_gitfile_target(dotgit))
         if not target.is_absolute():
             target = dotgit.parent / target
         return _real(target)
