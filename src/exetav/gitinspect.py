@@ -7,6 +7,8 @@ and its metadata must not silently pull the tool outside the project root.
 Trust boundary (TRC-003):
 
 * Project content and evidence paths: must resolve inside the project root.
+* Links inside the Git metadata (symbolic links and junctions) are followed by Git, so without approval each
+  one must end inside the root (EXE-DEV-006E).
 * Git metadata: the directory that holds the repository's config, HEAD and
   objects. It may legitimately live outside the root (linked worktrees,
   `--separate-git-dir`). Such metadata is blocked unless the caller passes
@@ -17,7 +19,9 @@ Order of operations for one inspection:
 
 1. Pure Python, no Git executed: the project root must contain its own `.git`
    (directory or pointer file). Upward discovery is disabled. If `.git` leads
-   outside the root and the caller has not approved it, stop here (blocked).
+   outside the root and the caller has not approved it, stop here (blocked). Without approval the common
+   directory named by `commondir`, and every link inside both directories, must also stay inside the root,
+   and that must be established before Git runs (`_confine_metadata`).
 2. `rev-parse --show-toplevel` with `GIT_CEILING_DIRECTORIES` set to the root's
    parent, so Git cannot discover an enclosing repository.
 3. `rev-parse --absolute-git-dir` and `--git-common-dir`: both must lie inside
@@ -44,6 +48,7 @@ from __future__ import annotations
 
 import os
 import signal
+import stat
 import subprocess
 import threading
 import time
@@ -56,6 +61,11 @@ MAX_CHANGED_FILES_REPORTED = 200
 # A `.git` pointer is one line naming a directory (EXE-DEV-006B). The bound is far above any usable path.
 MAX_GITFILE_BYTES = 64 * 1024
 _GITFILE_PREFIX = b"gitdir: "
+# Bound on the metadata entries examined for links (EXE-DEV-006E). Above it, containment is not established.
+MAX_METADATA_ENTRIES = 200_000
+# Directly inside a Git or common directory, and never read by the commands below, so they may be shared.
+_UNREAD_METADATA = frozenset({"hooks", "lfs"})
+_NAME_SURROGATE = 0x20000000  # Windows reparse tags that stand for another path (symbolic link, junction)
 
 _NEUTRALISING_OPTIONS = ("-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false")
 
@@ -329,6 +339,89 @@ def _metadata_location(dotgit: Path) -> Path:
     raise GitError(".git is neither a directory nor a pointer file")
 
 
+def _is_redirect(entry: os.DirEntry) -> bool:
+    """True when the entry stands for another path: a symbolic link, or on Windows also a junction."""
+    if os.name != "nt":
+        return entry.is_symlink()
+    info = entry.stat(follow_symlinks=False)
+    # Other reparse points (cloud placeholders, deduplicated files) hold their own content.
+    return bool(info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                and info.st_reparse_tag & _NAME_SURROGATE)
+
+
+def _link_target(link: str) -> Path:
+    """Where a link ends. A missing target is judged by where it points; anything else unresolved raises."""
+    try:
+        os.readlink(link)  # a redirection that cannot be read cannot be followed here either
+        try:
+            target = os.path.realpath(link, strict=True)
+        except FileNotFoundError:
+            target = os.path.realpath(link)
+    except (OSError, ValueError) as exc:
+        raise GitError("a link in the Git metadata cannot be resolved") from exc
+    if os.path.normcase(target) == os.path.normcase(link):
+        raise GitError("a link in the Git metadata cannot be resolved")
+    return Path(target)
+
+
+def _check_metadata_links(top: Path, root: Path) -> None:
+    """Raise `GitError` unless every link under the metadata directory `top` ends inside `root`.
+
+    Directories reached through an inside link are examined too. The walk is bounded and fails closed: an
+    entry or directory that cannot be examined, or more than `MAX_METADATA_ENTRIES` entries, raises.
+    """
+    worktrees = top / "worktrees"
+    pending = [top]
+    seen: set[str] = set()
+    examined = 0
+    while pending:
+        directory = pending.pop()
+        key = os.path.normcase(str(directory))
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            with os.scandir(directory) as scan:
+                for entry in scan:
+                    examined += 1
+                    if examined > MAX_METADATA_ENTRIES:
+                        raise GitError(f"the Git metadata holds more than {MAX_METADATA_ENTRIES} entries")
+                    if directory == top and entry.name in _UNREAD_METADATA:
+                        continue
+                    if _is_redirect(entry):
+                        target = _link_target(entry.path)
+                        if not _inside(target, root):
+                            shown = os.path.relpath(entry.path, top).replace(os.sep, "/")
+                            raise GitError(f"the link {shown!r} leads outside the project root")
+                        if target.is_dir():
+                            pending.append(target)
+                    elif entry.is_dir(follow_symlinks=False):
+                        pending.append(Path(entry.path))
+        except OSError as exc:
+            # No command here reads another worktree's entries, and the configuration audit lists them and
+            # fails closed itself (TRC-023C). HEAD and branch stay readable; `status` is not run.
+            if directory != worktrees and worktrees not in directory.parents:
+                raise _access_failure("Git metadata", exc) from exc
+
+
+def _common_directory(git_dir: Path) -> Path:
+    """The common directory named by `commondir`, read as Git reads it; `git_dir` itself without one."""
+    pointer = git_dir / "commondir"
+    if not _present(pointer, "the commondir file", follow_symlinks=True):
+        return git_dir
+    try:
+        with pointer.open("rb") as handle:
+            data = handle.read(MAX_GITFILE_BYTES + 1)
+        target = data.rstrip(b"\r\n")
+        if len(data) > MAX_GITFILE_BYTES or not target or any(b in target for b in (b"\r", b"\n", b"\0")):
+            raise GitError("unrecognised commondir file")
+        return _real(git_dir / os.fsdecode(target))
+    except OSError as exc:
+        raise _access_failure("the commondir file", exc) from exc
+    except ValueError as exc:
+        raise GitError("unrecognised commondir file") from exc
+
+
 def _access_failure(what: str, exc: OSError) -> GitError:
     """A `GitError` for a filesystem access failure. Names what was being examined, not the path."""
     return GitError(f"cannot examine {what}: {exc.strerror or type(exc).__name__}")
@@ -491,6 +584,25 @@ def inspect_repository(project_root: Path, *, allow_external_git_metadata: bool 
         state.blocked_reason = (f"Git metadata lies outside the project root ({metadata}); "
                                 "approve it with --allow-external-git-metadata")
         return state
+
+    # Links inside the metadata are followed by Git, so they are judged before it runs (EXE-DEV-006E).
+    if not allow_external_git_metadata:
+        try:
+            if _present(metadata, "Git metadata", follow_symlinks=True) and metadata.is_dir():
+                # The git directory first: that also covers a `commondir` that is itself a link.
+                _check_metadata_links(metadata, root)
+                common = _common_directory(metadata)
+                if not _inside(common, root):
+                    state.git_dir, state.common_dir = str(metadata), str(common)
+                    state.blocked_reason = (f"common directory lies outside the project root ({common}); "
+                                            "approve it with --allow-external-git-metadata")
+                    return state
+                if common != metadata and common.is_dir():
+                    _check_metadata_links(common, root)
+        except GitError as exc:
+            state.blocked_reason = (f"Git metadata could not be confirmed inside the project root: {exc}; "
+                                    "approve external metadata with --allow-external-git-metadata")
+            return state
 
     # 2. Discovery is confined to this root by GIT_CEILING_DIRECTORIES.
     try:
