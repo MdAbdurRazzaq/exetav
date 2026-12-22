@@ -155,15 +155,19 @@ class FailClosedTests(_Base):
 
     def test_unlistable_worktrees_is_left_to_the_configuration_audit(self) -> None:
         (self.dotgit / "worktrees").mkdir()
-        real = os.scandir
 
-        def deny(path: object = "."):
-            if Path(os.fspath(path)).name == "worktrees":
-                raise PermissionError(13, "Permission denied")
-            return real(path)
+        def deny(real):
+            def listing(path: object = "."):
+                if Path(os.fspath(path)).name == "worktrees":
+                    raise PermissionError(13, "Permission denied")
+                return real(path)
 
-        with mock.patch.object(gitinspect.os, "scandir", side_effect=deny):
-            state, argvs = self.inspect()
+            return listing
+
+        # `Path.iterdir`, used by the audit, lists through `os.listdir` up to 3.12 and `os.scandir` from 3.13.
+        with mock.patch.object(gitinspect.os, "scandir", side_effect=deny(os.scandir)):
+            with mock.patch.object(gitinspect.os, "listdir", side_effect=deny(os.listdir)):
+                state, argvs = self.inspect()
         self.assertIsNone(state.blocked_reason)
         self.assertEqual(state.branch, "main")
         self.assertIs(state.status_inspected, False)

@@ -7,6 +7,8 @@ and its metadata must not silently pull the tool outside the project root.
 Trust boundary (TRC-003):
 
 * Project content and evidence paths: must resolve inside the project root.
+* The working tree: Git for Windows walks into a junction as into a directory, so `status` is not run when one
+  leads outside the root (EXE-DEV-006G). Approving external metadata does not approve this: it is content.
 * Links inside the Git metadata (symbolic links and junctions) are followed by Git, so without approval each
   one must end inside the root (EXE-DEV-006E).
 * Git metadata: the directory that holds the repository's config, HEAD and
@@ -18,7 +20,8 @@ Trust boundary (TRC-003):
 Order of operations for one inspection:
 
 1. Pure Python, no Git executed: the project root must contain its own `.git`
-   (directory or pointer file). Upward discovery is disabled. If `.git` leads
+   (directory or pointer file). Upward discovery is disabled. Without approval a `.git` that resolves outside
+   the root is not opened. If `.git` leads
    outside the root and the caller has not approved it, stop here (blocked). Without approval the common
    directory named by `commondir`, and every link inside both directories, must also stay inside the root,
    and that must be established before Git runs (`_confine_metadata`).
@@ -36,7 +39,8 @@ Order of operations for one inspection:
    config is not audited, so it is not trusted). If the audit itself cannot be completed,
    for example because a metadata directory cannot be listed, the configuration is
    unaudited and `status` is not run (TRC-023C).
-6. `status --porcelain=v1 -z`, with `core.fsmonitor=false`, `--no-optional-locks` and
+6. On Windows, the working tree is walked for junctions that leave the root (`_check_worktree_links`).
+   `status --porcelain=v1 -z`, with `core.fsmonitor=false`, `--no-optional-locks` and
    `--ignore-submodules=all`. Only reached if steps 1-5 pass. Its NUL-delimited output is parsed
    exactly by `_parse_status_z` and fails closed when it is truncated or malformed (SIF-B17).
 
@@ -63,6 +67,10 @@ MAX_GITFILE_BYTES = 64 * 1024
 _GITFILE_PREFIX = b"gitdir: "
 # Bound on the metadata entries examined for links (EXE-DEV-006E). Above it, containment is not established.
 MAX_METADATA_ENTRIES = 200_000
+# Bound on the working-tree entries examined for junctions (EXE-DEV-006G). Above it, `status` is not run.
+MAX_WORKTREE_ENTRIES = 500_000
+# Only Git for Windows walks into a redirected directory; elsewhere it lists a symbolic link as a link.
+_CHECK_WORKTREE = os.name == "nt"
 # Directly inside a Git or common directory, and never read by the commands below, so they may be shared.
 _UNREAD_METADATA = frozenset({"hooks", "lfs"})
 _NAME_SURROGATE = 0x20000000  # Windows reparse tags that stand for another path (symbolic link, junction)
@@ -359,9 +367,9 @@ def _link_target(link: str) -> Path:
         except FileNotFoundError:
             target = os.path.realpath(link)
     except (OSError, ValueError) as exc:
-        raise GitError("a link in the Git metadata cannot be resolved") from exc
+        raise GitError("a link cannot be resolved") from exc
     if os.path.normcase(target) == os.path.normcase(link):
-        raise GitError("a link in the Git metadata cannot be resolved")
+        raise GitError("a link cannot be resolved")
     return Path(target)
 
 
@@ -403,6 +411,48 @@ def _check_metadata_links(top: Path, root: Path) -> None:
             # fails closed itself (TRC-023C). HEAD and branch stay readable; `status` is not run.
             if directory != worktrees and worktrees not in directory.parents:
                 raise _access_failure("Git metadata", exc) from exc
+
+
+def _is_traversed(entry: os.DirEntry) -> bool:
+    """True when Git would read through the entry: a redirection other than a symbolic link (a junction)."""
+    return _is_redirect(entry) and entry.stat(follow_symlinks=False).st_reparse_tag != stat.IO_REPARSE_TAG_SYMLINK
+
+
+def _check_worktree_links(root: Path) -> None:
+    """Raise `GitError` if `status` could be led outside `root` by a junction in the working tree.
+
+    Every directory is examined, ignored ones included, except the root's own `.git`, which the metadata
+    rules cover. The walk is bounded and fails closed: an entry or directory that cannot be examined, or more
+    than `MAX_WORKTREE_ENTRIES` entries, raises.
+    """
+    pending = [root]
+    seen: set[str] = set()
+    examined = 0
+    while pending:
+        directory = pending.pop()
+        key = os.path.normcase(str(directory))
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            with os.scandir(directory) as scan:
+                for entry in scan:
+                    examined += 1
+                    if examined > MAX_WORKTREE_ENTRIES:
+                        raise GitError(f"the working tree holds more than {MAX_WORKTREE_ENTRIES} entries")
+                    if directory == root and os.path.normcase(entry.name) == ".git":
+                        continue
+                    if entry.is_dir(follow_symlinks=False) and not _is_redirect(entry):
+                        pending.append(Path(entry.path))
+                    elif _is_redirect(entry) and _is_traversed(entry):
+                        target = _link_target(entry.path)
+                        if not _inside(target, root):
+                            shown = os.path.relpath(entry.path, root).replace(os.sep, "/")
+                            raise GitError(f"the link {shown!r} leads outside the project root")
+                        if target.is_dir():
+                            pending.append(target)
+        except OSError as exc:
+            raise _access_failure("the working tree", exc) from exc
 
 
 def _common_directory(git_dir: Path) -> Path:
@@ -573,8 +623,16 @@ def inspect_repository(project_root: Path, *, allow_external_git_metadata: bool 
         state.notes.append("project root has no .git of its own; enclosing repositories are not used")
         return state
     try:
+        # Judged before it is opened or followed: `.git` may itself be a link (EXE-DEV-006G).
+        entry = _real(dotgit)
+        if not allow_external_git_metadata and not _inside(entry, root):
+            state.is_repo = True
+            state.root = str(root)
+            state.blocked_reason = (f"Git metadata lies outside the project root ({entry}); "
+                                    "approve it with --allow-external-git-metadata")
+            return state
         metadata = _metadata_location(dotgit)
-    except (GitError, OSError) as exc:
+    except (GitError, OSError, ValueError) as exc:
         state.is_repo = True
         state.root = str(root)
         state.blocked_reason = f"Git metadata could not be located safely: {exc}"
@@ -680,7 +738,14 @@ def inspect_repository(project_root: Path, *, allow_external_git_metadata: bool 
         state.notes.append(f"working-tree status not inspected: {state.status_skip_reason}")
         return state
 
-    # 6. Working-tree status, only after every check above has passed.
+    # 6. Working-tree status, only after every check above has passed, and only if Git cannot be led outside.
+    if _CHECK_WORKTREE:
+        try:
+            _check_worktree_links(root)
+        except GitError as exc:
+            state.status_skip_reason = f"the working tree could not be confirmed inside the project root: {exc}"
+            state.notes.append(f"working-tree status not inspected: {state.status_skip_reason}")
+            return state
     try:
         files = _parse_status_z(_run_git(root, "status"))
     except GitError as exc:

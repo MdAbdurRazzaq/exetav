@@ -143,6 +143,10 @@ case-sensitive.
 Only the first value on the line is read, so `Branch: main (current)` gives `main`. A branch value in inline code
 is compared exactly as written, apart from spaces just inside the backticks.
 
+**Unreleased (in this source tree, not in the published 0.3.1).** A plain `Branch:` value ends only at a space or tab, so a no-break space or a backtick
+stays part of the name, and only a matching pair of surrounding quotes is removed. A stated name that holds bytes
+which are not UTF-8 is `unknown`. Revision values are read as before.
+
 **Nothing that is recognised is dropped.** A key with an empty value (`Branch:`, ``HEAD: ` ` ``), an unterminated
 or double-backtick value (``Branch: `main``, ``Branch: ``main`` ``) or a revision that is not 7 to 40 hex digits
 gives one `unknown` warning on the handoff (exit code 3 unless something is contradicted). A line that starts with

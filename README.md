@@ -170,7 +170,8 @@ exetav --project-root <repo> --handoff <handoff.md> [--manifest <manifest.json>]
 - `--format`: `markdown` (default) or `json`, written to stdout. There is no output-file option;
   redirect stdout if you want a copy.
 - `--allow-external-git-metadata`: approves Git metadata outside the root (linked worktrees,
-  `--separate-git-dir`). Off by default. Approve only metadata you control.
+  `--separate-git-dir`). Off by default. Approve only metadata you control. It does not approve project content
+  outside the root.
 
 ### Exit codes
 
@@ -414,6 +415,19 @@ CLI demonstration checks (two synthetic examples, correct and stale builds, Mark
 - Feedback and bug reports: GitHub Issues, as described in `CONTRIBUTING.md`. Use synthetic examples only.
 
 ## Limitations
+
+**Unreleased (in this source tree, not in the published 0.3.1).** These change results compared with 0.3.1:
+
+- Without `--allow-external-git-metadata`, a symbolic link or junction inside the Git metadata (other than `hooks` and
+  `lfs`) that leads outside the root, an outside `commondir`, or a `.git` that itself resolves outside the root now
+  blocks Git inspection (exit 3).
+- On Windows, a junction anywhere in the working tree that leads outside the root, including in an ignored folder,
+  means no working-tree status. The flag does not change this: it approves Git metadata, not project content.
+- A `Branch:` value is compared exactly: only spaces and tabs end it, and only a matching pair of quotes is removed.
+  A line such as `Branch: "main` is now `stale`.
+
+Exetav is still not a sandbox. These checks run before Git, so they cannot stop a change made in between, and they
+do not see hard links or bind mounts (`beta/LIMITATIONS.md`, L-40 to L-42).
 
 The most important limits (full list in `beta/LIMITATIONS.md`):
 

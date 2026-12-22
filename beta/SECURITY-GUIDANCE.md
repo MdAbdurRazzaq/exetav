@@ -23,7 +23,12 @@ Do not treat an Exetav result as a security decision, as an approval, or as evid
   `core.attributesFile`, `core.excludesFile`, any `include` or `includeIf`, or any per-worktree configuration.
   It also refuses to run `status` when it cannot finish that audit, for example because a Git metadata directory
   such as `.git/worktrees` is not readable (TRC-023C). An unreadable location is never read as "nothing there".
-- Reads Git metadata outside the project root only when you pass `--allow-external-git-metadata`.
+- Reads Git metadata outside the project root only when you pass `--allow-external-git-metadata`. **Unreleased (in this source tree, not in the published 0.3.1).**
+  Before any Git command it checks that `.git`, the common directory and every link inside them end inside the root
+  (`hooks` and `lfs` excepted). The published 0.3.1 and earlier releases do not check links inside the metadata, so with
+  them Git can read outside the root through a linked `objects` or `refs` directory without the flag.
+- **Unreleased (in this source tree, not in the published 0.3.1).** On Windows it does not run `status` when a junction in the working tree leads outside the root.
+  The published 0.3.1 and earlier releases follow such a junction and can list outside file names in the report.
 - Reads files only inside the project root, after following symlinks and junctions. Rejects `..`, absolute paths,
   drive letters, colons (alternate data streams) and reserved Windows device names. A handoff link or evidence target that
   starts with letters and a colon and has no slash before it (`C:\x`, `a.py:42`) is read as a URL-like scheme and ignored
@@ -65,6 +70,12 @@ These are known and not fixed. They are listed in full in `LIMITATIONS.md`.
   between the check and the read.
 - **Windows executable lookup (L-10).** On the tested Windows setup, a `git.exe` placed in the current directory
   was not used in a probe. This was tested once and is not a guarantee for other setups.
+
+- **Redirections that are not detected (L-40).** Hard links and Linux bind mounts look like ordinary content.
+- **Nested `.git` files (L-41).** A `.git` pointer file below the root can make `status` examine a Git directory
+  outside it. Its file names were not listed in a probe; the folder is then shown as one untracked entry.
+- **Very large or unreadable trees (L-42).** On Windows, more than 500,000 working-tree entries, or a directory
+  that cannot be listed, means no working-tree status.
 
 ## 5. Reporting a vulnerability
 
