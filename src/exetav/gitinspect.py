@@ -75,6 +75,10 @@ _ALLOWED: dict[str, tuple[str, ...]] = {
 # Commands whose output carries file names, decoded without loss (see `_run_git`).
 _EXACT_BYTES_KEYS = frozenset({"status"})
 
+# Commands that report one path. The boundary is judged on it, so it is decoded as a file system name and
+# only Git's own line end is removed (`_git_path`, EXE-DEV-006C).
+_PATH_KEYS = frozenset({"toplevel", "absolute_git_dir", "git_common_dir"})
+
 # Local-config keys that would let status run programs, redirect the worktree,
 # or read files outside the root.
 _BLOCKING_PREFIXES = ("filter.", "include.", "includeif.")
@@ -147,6 +151,11 @@ def _run_git(cwd: Path, key: str) -> str:
                              timeout=GIT_TIMEOUT_SECONDS, max_bytes=MAX_OUTPUT_BYTES)
     except GitError as exc:
         raise GitError(f"git {key}: {exc}") from exc
+    if key in _PATH_KEYS:
+        try:
+            return os.fsdecode(stdout)
+        except UnicodeDecodeError as exc:
+            raise GitError(f"git {key}: reported a path that cannot be decoded") from exc
     # Output whose exact bytes matter (file names) is decoded losslessly: an undecodable byte becomes a lone
     # surrogate (`surrogateescape`) instead of U+FFFD, so no valid-looking name is ever invented.
     errors = "surrogateescape" if key in _EXACT_BYTES_KEYS else "replace"
@@ -246,6 +255,27 @@ def run_bounded(argv: list[str], *, cwd: Path, env: dict[str, str], timeout: flo
             thread.join(_KILL_WAIT_SECONDS)
         if proc.stdout is not None and not thread.is_alive():
             proc.stdout.close()
+
+
+def _git_path(output: str) -> str:
+    """The one path in the output of a path command, exactly as Git reported it (EXE-DEV-006C).
+
+    Git writes the path and one line end. Only that line end is removed: white space, including a space
+    or a line end that belongs to the name, is kept. Output without the line end may have been cut short,
+    and an empty path or a NUL byte is not a path. Each of these raises `GitError`.
+    """
+    ends = ("\r\n", "\n") if os.name == "nt" else ("\n",)  # Windows names cannot hold a CR
+    for end in ends:
+        if output.endswith(end):
+            path = output[:-len(end)]
+            break
+    else:
+        raise GitError("git reported an unterminated metadata path")
+    if not path:
+        raise GitError("git reported an empty metadata path")
+    if "\0" in path:
+        raise GitError("git reported a metadata path that holds a NUL byte")
+    return path
 
 
 def _real(path: str | Path) -> Path:
@@ -464,11 +494,17 @@ def inspect_repository(project_root: Path, *, allow_external_git_metadata: bool 
 
     # 2. Discovery is confined to this root by GIT_CEILING_DIRECTORIES.
     try:
-        toplevel = _run_git(root, "toplevel").strip()
+        toplevel_output = _run_git(root, "toplevel")
     except GitError as exc:
         state.is_repo = False
         state.root = None
         state.notes.append(f"not inspectable as a Git repository: {exc}")
+        return state
+    try:
+        toplevel = _git_path(toplevel_output)
+    except GitError as exc:
+        state.blocked_reason = (f"Git metadata locations could not be confirmed ({exc}); "
+                                "no further repository inspection was run")
         return state
     state.root = str(Path(toplevel))
     if _real(toplevel) != root:
@@ -478,10 +514,8 @@ def inspect_repository(project_root: Path, *, allow_external_git_metadata: bool 
     #    cannot be confirmed, so inspection stops here exactly as for a boundary violation (TRC-022C).
     #    Only `GitError` (an expected command failure) is caught; anything else is a bug and propagates.
     try:
-        git_dir_raw = _run_git(root, "absolute_git_dir").strip()
-        common_raw = _run_git(root, "git_common_dir").strip()
-        if not git_dir_raw or not common_raw:
-            raise GitError("git reported an empty metadata path")
+        git_dir_raw = _git_path(_run_git(root, "absolute_git_dir"))
+        common_raw = _git_path(_run_git(root, "git_common_dir"))
     except GitError as exc:
         state.blocked_reason = (f"Git metadata locations could not be confirmed ({exc}); "
                                 "no further repository inspection was run")
