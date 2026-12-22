@@ -75,7 +75,8 @@ _ALLOWED: dict[str, tuple[str, ...]] = {
     "absolute_git_dir": ("rev-parse", "--absolute-git-dir"),
     "git_common_dir": ("rev-parse", "--git-common-dir"),
     "head": ("rev-parse", "--verify", "HEAD"),
-    "branch": ("symbolic-ref", "--quiet", "--short", "HEAD"),
+    # The full ref name (EXE-DEV-006F): a short name is shortened differently when a tag shares it.
+    "branch": ("symbolic-ref", "--quiet", "HEAD"),
     "local_config": ("config", "--local", "--null", "--list"),
     # `-z` (SIF-B17): NUL-delimited, never quoted. See `_parse_status_z`.
     "status": ("--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all",
@@ -83,7 +84,7 @@ _ALLOWED: dict[str, tuple[str, ...]] = {
 }
 
 # Commands whose output carries file names, decoded without loss (see `_run_git`).
-_EXACT_BYTES_KEYS = frozenset({"status"})
+_EXACT_BYTES_KEYS = frozenset({"status", "branch"})
 
 # Commands that report one path. The boundary is judged on it, so it is decoded as a file system name and
 # only Git's own line end is removed (`_git_path`, EXE-DEV-006C).
@@ -659,9 +660,12 @@ def inspect_repository(project_root: Path, *, allow_external_git_metadata: bool 
     except GitError as exc:
         state.notes.append(f"HEAD could not be resolved (no commits?): {exc}")
     try:
-        state.branch = _run_git(root, "branch").strip() or None
+        ref = _git_path(_run_git(root, "branch"))
     except GitError:
-        state.branch = None
+        ref = ""
+    if ref.startswith("refs/heads/") and len(ref) > len("refs/heads/"):
+        state.branch = ref[len("refs/heads/"):]
+    else:
         state.notes.append("HEAD is detached or branch could not be read")
 
     # 5. Configuration audit, before any command that could run a filter.

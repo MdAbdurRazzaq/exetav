@@ -22,7 +22,8 @@ from prose. Recognised markers:
 
   where ``plain`` is the first run of characters up to a space or backtick (surrounding quotes
   are removed) and ``code`` is the text of one single-backtick inline-code span (spaces around
-  it are removed). Anything after the value, such as ``(current)``, is not read. Nothing else
+  it are removed). A ``Branch`` value is compared exactly (EXE-DEV-006F): there ``plain`` ends
+  only at a space or tab, and only a matching pair of surrounding quotes is removed. Anything after the value, such as ``(current)``, is not read. Nothing else
   is a metadata line: not a key in the middle of a sentence, not ``Previous HEAD:``, not a
   key in a fenced or indented code block. This is not a Markdown parser; italic, bold around
   the whole line, or double-backtick code are not understood.
@@ -88,6 +89,7 @@ _META_RE = re.compile(_CONTAINER + _LIST_MARK + r"(?P<bold>\*\*|__)?(?P<key>bran
 _META_NEAR_RE = re.compile(_CONTAINER + _LIST_MARK + r"[*_`~'\"]*(?:branch|head|commit|sha)[*_`~'\"]*\s*:", re.I)
 _CODE_VALUE_RE = re.compile(r"`(?!`)(?P<code>[^`]*)`")
 _PLAIN_VALUE_RE = re.compile(r"[^\s`]+")
+_PLAIN_NAME_RE = re.compile(r"[^ \t\f\v]+")
 _SHA_RE = re.compile(r"^[0-9a-f]{7,40}$", re.I)
 _LINK_RE = re.compile(r"\[(?P<label>[^\]]*)\]\((?P<target>[^)\s]+)\)")
 _CODE_PATH_RE = re.compile(r"`(?P<path>[^`\s]+)`")
@@ -179,6 +181,7 @@ class HandoffDocument:
     branch: str | None = None  # first accepted Branch: value; informational, preflight uses `branches`
     branch_line: int | None = None  # line of that first value
     branches: list[BranchAssertion] = field(default_factory=list)  # every Branch: assertion, file order
+    lossy: bool = False  # some bytes were not UTF-8 and were replaced with U+FFFD
     head: str | None = None  # first accepted revision value; informational, preflight uses `revisions`
     head_line: int | None = None  # line of that first value
     revisions: list[RevisionAssertion] = field(default_factory=list)  # every valid assertion, file order
@@ -385,22 +388,30 @@ def _split_lines(text: str) -> list[str]:
     return lines
 
 
-def _metadata_value(rest: str) -> tuple[str, str | None]:
+def _metadata_value(rest: str, *, exact: bool = False) -> tuple[str, str | None]:
     """Read the value that follows a metadata key. Returns (value, problem).
 
     `problem` is None for a usable value, "empty" when there is nothing to compare (including quotes around
     nothing) and "malformed" for a backtick that does not open a closed single-backtick span.
+
+    `exact` is for branch names (EXE-DEV-006F): only space and tab separate, and only a matching pair of
+    quotes is removed, because other white space, a lone quote and a backtick can belong to a Git ref name.
     """
-    rest = rest.lstrip()
+    rest = rest.lstrip(" \t") if exact else rest.lstrip()
     if rest.startswith("`"):
         code = _CODE_VALUE_RE.match(rest)
         if code is None:
             return "", "malformed"
         value = code.group("code").strip(" \t")
     else:
-        plain = _PLAIN_VALUE_RE.match(rest)
+        plain = (_PLAIN_NAME_RE if exact else _PLAIN_VALUE_RE).match(rest)
         value = plain.group(0) if plain else ""
-    value = value.strip("'\"")
+    if not exact:
+        value = value.strip("'\"")
+    elif len(value) > 1 and value[0] == value[-1] and value[0] in "'\"":
+        value = value[1:-1]
+    elif not value.strip("'\""):
+        value = ""
     return value, (None if value else "empty")
 
 
@@ -463,7 +474,7 @@ def parse_handoff(text: str, path_label: str) -> HandoffDocument:
         meta = _META_RE.match(raw)
         if meta:
             key = meta.group("key").lower()
-            value, problem = _metadata_value(meta.group("rest"))
+            value, problem = _metadata_value(meta.group("rest"), exact=key == "branch")
             doc.metadata_lines.append(lineno)
             if problem == "malformed":
                 doc.warnings.append(f"line {lineno}: {key} value is malformed: a backtick does not open a "

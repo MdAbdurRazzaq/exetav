@@ -264,7 +264,11 @@ def _check_repository(report: PreflightReport, root: Path, handoff: HandoffDocum
                                            "current branch should be checked. This does not establish that the "
                                            "handoff has no branch metadata; unsupported wording is not read."))
     for source, expected_branch, evidence in branch_sources:
-        if repo.branch is None:
+        if source == "handoff" and handoff.lossy and "\ufffd" in expected_branch:
+            findings.append(Finding("unknown", "repository", "branch",
+                                    f"{source} branch {expected_branch!r} holds bytes that are not UTF-8, so the "
+                                    "stated name is not known", evidence, "Save the handoff as UTF-8."))
+        elif repo.branch is None:
             findings.append(Finding("unknown", "repository", "branch",
                                     f"current branch is unresolved (HEAD is detached); {source} states current "
                                     f"branch {expected_branch!r}",
@@ -661,6 +665,7 @@ def run_preflight(project_root: str | Path, handoff_path: str | Path,
     text, bad_line = textio.decode_lossy(textio.strip_utf8_bom(raw))
     handoff = parse_handoff(text, handoff_rel)
     if bad_line is not None:
+        handoff.lossy = True
         # Not silent (SIF-DEV-010): undecodable bytes were replaced, so text may be altered or hidden.
         handoff.warnings.append(f"handoff is not valid UTF-8 (first undecodable byte on line {bad_line}); "
                                 "those bytes were replaced and the text there may be altered or hidden. "
