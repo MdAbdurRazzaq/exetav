@@ -187,9 +187,12 @@ def load_manifest(path: Path) -> Manifest:
     if size > MAX_MANIFEST_BYTES:
         raise ManifestError(f"manifest exceeds {MAX_MANIFEST_BYTES} bytes")
     try:
-        raw = path.read_bytes()
+        with path.open("rb") as fh:
+            raw = fh.read(MAX_MANIFEST_BYTES + 1)
     except OSError as exc:
         raise ManifestError(f"cannot read manifest: {exc.strerror or exc}") from exc
+    if len(raw) > MAX_MANIFEST_BYTES:  # the file grew after the size check
+        raise ManifestError(f"manifest exceeds {MAX_MANIFEST_BYTES} bytes")
     if textio.looks_like_wide_text(raw):
         raise ManifestError(textio.not_utf8_text_message("manifest"))
     if textio.has_repeated_utf8_bom(raw):

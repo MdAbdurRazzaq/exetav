@@ -644,7 +644,8 @@ def run_preflight(project_root: str | Path, handoff_path: str | Path,
         report.errors.append(f"handoff not found: {handoff_path}")
         return report
     try:
-        raw = handoff_file.read_bytes()
+        with handoff_file.open("rb") as fh:
+            raw = fh.read(MAX_HANDOFF_BYTES + 1)  # one byte more shows that the limit is passed
     except OSError as exc:
         report.errors.append(f"cannot read handoff: {exc.strerror or exc}")
         return report
