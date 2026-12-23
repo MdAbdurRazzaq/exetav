@@ -1,19 +1,19 @@
 # Start here: Exetav (0.2.0 was published as Siftelo)
 
-> **Version note.** This document describes Exetav `0.3.1`. Publication status: see the project's GitHub releases page. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. The command blocks below are written for Siftelo 0.2.0; for Exetav 0.3.0 use the command and file names in the table below (its version command prints `exetav 0.3.0`).
+> **Version note.** This document describes Exetav `0.3.2`. Publication status: see the project's GitHub releases page. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. The command blocks below are written for Siftelo 0.2.0; for Exetav 0.3.0 use the command and file names in the table below (its version command prints `exetav 0.3.0`).
 >
 
 > **Naming (EXE-DEV-011).** The product is now **Exetav**. The published 0.2.0 was released as Siftelo, so the 0.2.0 file and command names (`siftelo-0.2.0-...`, `siftelo`, `python -m siftelo`) are kept where these instructions install or run that release. The Exetav candidate provides only `exetav` and `python -m exetav`: it has no `siftelo` command, module or import, so use `exetav` wherever you run the candidate. Moving between the two distributions is explained in `beta/MIGRATING-FROM-SIFTELO.md`.
 
 **Which commands apply to what**
 
-| | published Siftelo 0.2.0 | Exetav 0.3.1 |
+| | published Siftelo 0.2.0 | Exetav 0.3.2 |
 |---|---|---|
-| install file | `siftelo-0.2.0-py3-none-any.whl` | `exetav-0.3.1-py3-none-any.whl`, from the `v0.3.1` GitHub release assets (`README.md` "Install") |
+| install file | `siftelo-0.2.0-py3-none-any.whl` | `exetav-0.3.2-py3-none-any.whl`, from the `v0.3.2` GitHub release assets (`README.md` "Install") |
 | command | `siftelo` | `exetav` |
 | module | `python -m siftelo` | `python -m exetav` |
 
-Every command block in sections 2 to 7 below is for the published Siftelo 0.2.0. For Exetav 0.3.1, replace the file names, `siftelo` with `exetav`, and `python -m siftelo` with `python -m exetav`.
+Every command block in sections 2 to 7 below is for the published Siftelo 0.2.0. For Exetav 0.3.2, replace the file names, `siftelo` with `exetav`, and `python -m siftelo` with `python -m exetav`.
 
 Status: Siftelo 0.2.0 is published as the GitHub prerelease `v0.2.0` (published 2026-12-01), with a wheel, a source
 distribution and a `SHA256SUMS.txt`. It is not on PyPI. The earlier release, 0.1.0, remains published. Read this page

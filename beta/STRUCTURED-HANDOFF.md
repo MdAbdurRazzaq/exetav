@@ -136,7 +136,7 @@ example above. Exetav then records nothing about it.
 By default Exetav reads Git metadata only inside the project root. A linked worktree or a separate Git directory
 keeps its metadata outside the root, and that metadata is reported as `unknown`.
 
-`--allow-external-git-metadata` approves reading that metadata. **Unreleased (in this source tree, not in the published 0.3.1).** Links inside the metadata are
+`--allow-external-git-metadata` approves reading that metadata. **From 0.3.2.** Links inside the metadata are
 covered by the same approval. It widens only the Git-metadata boundary. It does not
 let Exetav read project content outside the root, and the full configuration audit still runs. Give the flag only
 when you know where the metadata lives.

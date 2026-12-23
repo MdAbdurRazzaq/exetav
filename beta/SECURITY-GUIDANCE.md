@@ -1,6 +1,6 @@
 # Exetav: security guidance (written for 0.2.0, published as Siftelo)
 
-> **Version note.** This document describes Exetav `0.3.1`. Publication status: see the project's GitHub releases page. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. Exetav 0.3.0 adds one Git status option (`-z`) to the allowlisted status command and no other command. The guidance below applies to it unchanged.
+> **Version note.** This document describes Exetav `0.3.2`. Publication status: see the project's GitHub releases page. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. Exetav 0.3.0 adds one Git status option (`-z`) to the allowlisted status command and no other command. The guidance below applies to it unchanged.
 
 ## 1. Read this first
 
@@ -23,12 +23,12 @@ Do not treat an Exetav result as a security decision, as an approval, or as evid
   `core.attributesFile`, `core.excludesFile`, any `include` or `includeIf`, or any per-worktree configuration.
   It also refuses to run `status` when it cannot finish that audit, for example because a Git metadata directory
   such as `.git/worktrees` is not readable (TRC-023C). An unreadable location is never read as "nothing there".
-- Reads Git metadata outside the project root only when you pass `--allow-external-git-metadata`. **Unreleased (in this source tree, not in the published 0.3.1).**
+- Reads Git metadata outside the project root only when you pass `--allow-external-git-metadata`. **From 0.3.2.**
   Before any Git command it checks that `.git`, the common directory and every link inside them end inside the root
-  (`hooks` and `lfs` excepted). The published 0.3.1 and earlier releases do not check links inside the metadata, so with
+  (`hooks` and `lfs` excepted). Releases 0.3.1 and earlier do not check links inside the metadata, so with
   them Git can read outside the root through a linked `objects` or `refs` directory without the flag.
-- **Unreleased (in this source tree, not in the published 0.3.1).** On Windows it does not run `status` when a junction in the working tree leads outside the root.
-  The published 0.3.1 and earlier releases follow such a junction and can list outside file names in the report.
+- **From 0.3.2.** On Windows it does not run `status` when a junction in the working tree leads outside the root.
+  Releases 0.3.1 and earlier follow such a junction and can list outside file names in the report.
 - Reads files only inside the project root, after following symlinks and junctions. Rejects `..`, absolute paths,
   drive letters, colons (alternate data streams) and reserved Windows device names. A handoff link or evidence target that
   starts with letters and a colon and has no slash before it (`C:\x`, `a.py:42`) is read as a URL-like scheme and ignored

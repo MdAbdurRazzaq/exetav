@@ -165,3 +165,10 @@ looked up. The generic advice stays first, and a rename suggestion or fragment h
 
 No sentence is added when the displayed path is empty or `.`, is absolute, contains a `..` segment, or is longer than 200 characters; when the path is rejected; or for a manifest evidence finding. A consumer that matches the whole `suggestion` string must match its prefix instead, because the
 sentence can change with the reference's spelling.
+
+## 0.3.2: same schema, stricter results
+
+Version 0.3.2 keeps `schema_version` 3, every key, every status and every exit-code meaning. Some inputs give different
+values: `repository.blocked_reason` and `repository.status_skip_reason` have new causes, `repository.branch` is the exact
+name (a tag with the same name no longer changes it to `heads/<name>`), and a `Branch:` line is compared exactly. See
+`beta/RELEASE-NOTES-0.3.2.md`.

@@ -1,6 +1,6 @@
 # Exetav quick start (synthetic demonstration)
 
-> **Version note.** This walkthrough uses the published Siftelo 0.2.0 commands and file names. For Exetav 0.3.1, use `beta/START-HERE-EXETAV.md` and the README install steps, which replace `siftelo` with `exetav`. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. File names below are those of Siftelo 0.2.0. For Exetav 0.3.0, substitute `exetav` and `0.3.0` in the command, wheel and source-distribution names (see `beta/INSTALLATION.md`).
+> **Version note.** This walkthrough uses the published Siftelo 0.2.0 commands and file names. For Exetav 0.3.2, use `beta/START-HERE-EXETAV.md` and the README install steps, which replace `siftelo` with `exetav`. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. File names below are those of Siftelo 0.2.0. For Exetav 0.3.0, substitute `exetav` and `0.3.0` in the command, wheel and source-distribution names (see `beta/INSTALLATION.md`).
 >
 
 > **Naming (EXE-DEV-011).** The product is now **Exetav**. The published 0.2.0 was released as Siftelo, so the 0.2.0 file and command names (`siftelo-0.2.0-...`, `siftelo`, `python -m siftelo`) are kept where these instructions install or run that release. The Exetav candidate provides only `exetav` and `python -m exetav`: it has no `siftelo` command, module or import, so use `exetav` wherever you run the candidate. Moving between the two distributions is explained in `beta/MIGRATING-FROM-SIFTELO.md`.
@@ -143,7 +143,7 @@ case-sensitive.
 Only the first value on the line is read, so `Branch: main (current)` gives `main`. A branch value in inline code
 is compared exactly as written, apart from spaces just inside the backticks.
 
-**Unreleased (in this source tree, not in the published 0.3.1).** A plain `Branch:` value ends only at a space or tab, so a no-break space or a backtick
+**From 0.3.2.** A plain `Branch:` value ends only at a space or tab, so a no-break space or a backtick
 stays part of the name, and only a matching pair of surrounding quotes is removed. A stated name that holds bytes
 which are not UTF-8 is `unknown`. Revision values are read as before.
 
