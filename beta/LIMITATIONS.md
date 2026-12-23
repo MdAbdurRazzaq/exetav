@@ -1,6 +1,6 @@
 # Exetav limitations and open issues (public 0.2.0 as Siftelo; Exetav 0.3.0 to 0.3.2)
 
-> **Version note.** This document describes Exetav `0.3.2`. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether a package-index project or website exists. Exetav 0.3.1 is published as the [`v0.3.1` GitHub prerelease](https://github.com/MdAbdurRazzaq/exetav/releases/tag/v0.3.1); its hosted results are in section 1. For other releases, see the project's GitHub releases page. Other hosted-validation results apply only to the commit each names. Rows and issues marked "0.3.0" describe Exetav 0.3.0. Everything else describes the earlier Siftelo 0.2.0 and 0.1.0 and is kept as recorded.
+> **Version note.** This document describes Exetav `0.3.2`. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether a package-index project or website exists. Exetav 0.3.1 is published as the [`v0.3.1` GitHub prerelease](https://github.com/MdAbdurRazzaq/exetav/releases/tag/v0.3.1); its hosted results are in section 1. Exetav 0.3.2 is published as the [`v0.3.2` GitHub prerelease](https://github.com/MdAbdurRazzaq/exetav/releases/tag/v0.3.2); its results are in section 1. For other releases, see the project's GitHub releases page. Other hosted-validation results apply only to the commit each names. Rows and issues marked "0.3.0" describe Exetav 0.3.0. Everything else describes the earlier Siftelo 0.2.0 and 0.1.0 and is kept as recorded.
 Claims here reflect what was tested. Anything not listed as tested is untested. Results labelled 0.1.0 are historical
 results for the published release and are kept as they were.
 
@@ -9,8 +9,31 @@ results for the published release and are kept as they were.
 **Exetav 0.3.2.** At commit `2b60be0` (the runtime source of 0.3.2 before the version change): Windows 11, Python
 3.13.3, Git 2.52.0, 907 tests, 25 skipped, no failures, and a 34-case differential against v0.2.0 with no unexpected
 difference (agent-reported); Linux, 907 tests, 32 skipped, no failures (independent review by ChatGPT, not produced in
-this workspace). On Linux the junction tests use a symbolic link in place of a junction. No hosted result is recorded
-here for 0.3.2.
+this workspace). On Linux the junction tests use a symbolic link in place of a junction.
+
+**Exetav 0.3.2 hosted validation.** All 12 configurations passed at the released commit
+`883899003516cff8bff016d2daca35cb01db45fa`. The run was made before publication in a private repository, so it cannot
+be viewed publicly; its results were transcribed from the job logs. A harness commit there
+changed only the workflow file, so that it checked out this commit by its SHA. Configurations: Windows, Ubuntu and
+macOS Apple silicon on Python 3.11, 3.12 and 3.13; macOS Intel on Python 3.11 and 3.13; and Git 2.32.0 on Ubuntu 22.04
+with Python 3.13. Other jobs used Git 2.56.1 (2.56.1.windows.2 on Windows), and 2.55.0 on macOS Intel. In attempt 1 the
+macOS Intel Python 3.11 job was never given a runner and ran no step; a second attempt limited to that job passed. Each
+job ran 907 tests from the repository and from the extracted source distribution with no failures. Skips
+(repository / source distribution): Windows 28 / 29, Ubuntu 31 / 32, Git 2.32.0 floor 32 / 33, macOS 15 / 16. The CI
+tool self-tests (60 in each job; on Windows 59 passed and 1 was skipped), the differential, the packaging checks and offline installation passed
+in each job. The three hosted Windows wheels are byte-identical to the released wheel.
+
+**What this does not establish for 0.3.2.**
+- Skip reasons were read for one job of each kind (Windows, Ubuntu, macOS, Git 2.32.0); the other lists were compared by
+  count only.
+- Hosted Windows runners do not enforce some access restrictions, so three real-ACL permission tests are skipped there
+  (the injected permission tests ran). They ran in the local Windows release build.
+- Linux and macOS builds differ from the released wheel in bytes (L-25). In this workspace the published files were
+  installed on Windows only.
+- The hosted run tests 0.3.2 only. The behaviours of earlier releases were reproduced on Windows only
+  (`RELEASE-NOTES-0.3.2.md`).
+- Hard links, Linux bind mounts, changes made between a check and the Git run, and a `.git` file below the project root
+  are not covered (L-11, L-40, L-41).
 
 **Exetav 0.3.1 hosted validation.** All 12 configurations, including Git 2.32.0, passed at the released commit `2489639d63aa798be144dc244b75841cc9d06a65` in [run 50066598501](https://github.com/MdAbdurRazzaq/exetav/actions/runs/50066598501). Attempt 1 passed ten; two macOS Apple silicon jobs (Python 3.11 and 3.13) never received a runner and ran, and passed, in an owner-approved second attempt limited to them. The differential, its self-tests, the packaging checks and offline installation passed in each job, and the Windows symlink tests ran on the Windows jobs.
 

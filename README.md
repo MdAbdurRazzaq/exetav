@@ -327,7 +327,7 @@ identifiers in reports and test comments are kept as references.
 
 ## Tested and untested
 
-**Exetav 0.3.2.** Local and independent results are in `beta/LIMITATIONS.md`, section 1; no hosted result is recorded here.
+**Exetav 0.3.2.** All 12 hosted configurations, including Git 2.32.0, passed at the released commit `883899003516cff8bff016d2daca35cb01db45fa`, in a private pre-publication run; one macOS Intel job ran in a second attempt. Details, local and independent results and what this does not establish are in `beta/LIMITATIONS.md`, section 1.
 
 **Exetav 0.3.1 hosted validation.** All 12 configurations passed at the released commit `2489639d63aa798be144dc244b75841cc9d06a65` in [run 50066598501](https://github.com/MdAbdurRazzaq/exetav/actions/runs/50066598501), across two attempts: ten in attempt 1, and the two macOS Apple silicon jobs (Python 3.11 and 3.13), which no runner had picked up, in an owner-approved second attempt that ran only those two. The configurations are Ubuntu, Windows and macOS Apple silicon on Python 3.11, 3.12 and 3.13, macOS Intel on Python 3.11 and 3.13, and Git 2.32.0 on Ubuntu 22.04 with Python 3.13. Each ran 839 tests from the repository and from the extracted source distribution with no failures; skips are platform-specific.
 

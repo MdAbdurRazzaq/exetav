@@ -6,18 +6,21 @@ This document does not describe a package-index install.
 
 ## Users of earlier versions
 
-**Affected:** 0.2.0 (Siftelo), 0.3.0 and 0.3.1. The behaviours below were reproduced on Windows with the released wheels
-of those three versions. 0.1.0 was not tested; treat it as affected. Earlier releases receive no backported fixes.
+**Affected:** 0.1.0 and 0.2.0 (Siftelo), 0.3.0 and 0.3.1. The behaviours below were reproduced on Windows with the
+released wheels of those four versions; none of those wheels was tested on Linux or macOS. 0.1.0 was tested after the
+0.3.2 release files were built: the copy of these notes inside those files still says it was not. Earlier releases receive no
+backported fixes. Advisories: [GHSA-79hv-pqrq-c9rv](https://github.com/MdAbdurRazzaq/exetav/security/advisories/GHSA-79hv-pqrq-c9rv) (reading outside the
+project) and [GHSA-9gqj-fxwj-j27f](https://github.com/MdAbdurRazzaq/exetav/security/advisories/GHSA-9gqj-fxwj-j27f) (branch reported as verified).
 
 **Who is at risk:** you, if you run Exetav on a repository or a handoff that someone else prepared, for example a
 downloaded project or an AI agent's output. No way to run code through these behaviours was found.
 
-| Behaviour in 0.3.1 and earlier | Effect | Platforms |
-|---|---|---|
-| A symbolic link or junction inside `.git`, a `.git` that is a link, or a path ending in unusual white space, leads outside the project | Revision, branch and file state come from a repository outside the project, without `--allow-external-git-metadata` | Junctions: Windows. Links: all (reproduced on Windows only) |
-| A junction in the working tree leads outside the project | **File names from outside the project appear in the report** | Windows |
-| White space or punctuation in a branch name or `Branch:` line is dropped | A handoff naming a different branch is reported as verified | All |
-| A very large handoff or `.git` file is read into memory whole | Memory exhaustion | All |
+| Behaviour in 0.3.1 and earlier | Effect | Reproduced on | Elsewhere (from the source, not tested) |
+|---|---|---|---|
+| A symbolic link or junction inside `.git`, a `.git` that is a link, or a path ending in unusual white space, leads outside the project | Revision, branch and file state come from a repository outside the project, without `--allow-external-git-metadata` | Windows (a junction inside `.git`; a `.git` that is a symbolic link to a pointer file; a path ending in a no-break space) | Links and paths: expected on Linux and macOS. Junctions exist only on Windows |
+| A junction in the working tree leads outside the project | **File names from outside the project appear in the report** | Windows | Windows only |
+| A no-break space in a branch name or `Branch:` line is dropped (from the source, so are other Unicode white space, a lone quote and a trailing backtick) | A handoff naming a different branch is reported as verified | Windows (no-break space) | Expected on every platform |
+| A very large handoff or `.git` file is read into memory whole | Memory use grows with the file size; exhaustion was not demonstrated | Windows (64 MB files) | Expected on every platform |
 
 **What to do**
 

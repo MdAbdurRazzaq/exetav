@@ -19,9 +19,11 @@ been published.
 
 ## Fixed in 0.3.2
 
-Releases 0.2.0, 0.3.0 and 0.3.1 can read outside the project root, or report a match that is not one, when pointed at a
-repository or handoff that someone else prepared. Upgrade to 0.3.2. Details and what to do meanwhile are in
-`beta/RELEASE-NOTES-0.3.2.md`. Releases 0.3.1 and earlier receive no backported fixes.
+Releases 0.1.0, 0.2.0, 0.3.0 and 0.3.1 can read outside the project root, or report a match that is not one, when
+pointed at a repository or handoff that someone else prepared. This was reproduced on Windows with the released wheels;
+they were not tested on Linux or macOS, where any effect is inferred from the source. Upgrade to 0.3.2. Details and what to do meanwhile are in
+`beta/RELEASE-NOTES-0.3.2.md` and the [security advisories](https://github.com/MdAbdurRazzaq/exetav/security/advisories). Releases 0.3.1 and
+earlier receive no backported fixes.
 
 ## Reporting a vulnerability
 
