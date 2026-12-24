@@ -175,6 +175,12 @@ name (a tag with the same name no longer changes it to `heads/<name>`), and a `B
 
 ## 0.4.0: same schema, different reference results
 
-No key, status or exit-code meaning changes. For a handoff reference with a line or column position, `subject` is now the
-path without the position and `message` ends by saying the position was not checked. Do not match a finding to the
-handoff by comparing `subject` with the written text; use `evidence`.
+No key, status or exit-code meaning changes. What `subject` holds for a handoff reference depends on the result:
+
+| Result | `subject` |
+|---|---|
+| a file or directory was looked up (`verified_metadata`, `stale`, directory `unknown`) | the path, without a position or a removed link fragment |
+| `rejected`; drive letter, ambiguous name, or malformed or repeated position (`unknown`) | the reference as written (a link without angle brackets or title) |
+
+`message` says when a position or link fragment was not checked, and repeats the fragment (shortened if long).
+Do not match a finding to the handoff by comparing `subject` with the written text; use `evidence`.

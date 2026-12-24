@@ -205,21 +205,37 @@ character, and the message says so.
 
 ## 12. Line references and link forms (0.4.0)
 
-A position at the end of a reference is removed before anything is looked up, and the finding names the path only and
-says the position was not checked. Exetav never opens a referenced file to find a line.
+One position at the end of a reference is removed before anything is looked up. The finding names the path and says the
+position was not checked. Exetav never opens a referenced file to find a line.
 
 | Written | Read as |
 |---|---|
 | `src/a.py:42`, `:10-20`, `:3:7`, `#L5`, `#L5-L9`, `#L5C2-L9C4` | the file `src/a.py` |
 | `a.py:2`, `Makefile:3`, `runme:3` when that file exists | the file; a host and port, if meant, is not checked |
 | `missing.py:2`, `example.com:80`, `Rakefile:3` when no such file exists | `unknown`: ambiguous, nothing verified |
-| `localhost:8080`, `tel:5551234`, and other names with no dot, no slash and no such file | ignored (a link such as `[r](my_file:3)` that is not URL-like stays `rejected`) |
+| `redis:6379` and other names with no dot, no slash and no such file | ignored (a link that is not URL-like, such as `[r](my_file:3)`, stays `rejected`) |
+| `src/a.py:2#L3`, `src/a.py#L2:3`, `src/a.py#L0`, `#L5-L2`, `#L2-` | `unknown`: more than one position or a malformed one, nothing verified |
+| `src/a.py:stream#L2` | `rejected`: a colon that is not a position |
+| `http:80`, `file:3`, `data:3`, `ssh:22`, anything with `scheme://` | ignored: a URI, even if a file has that name |
 | `C:/x`, `c:5` (drive letters) | `unknown`; never looked up |
 
-Numbers are ASCII, start at 1 and have at most seven digits, and a range must not run backwards. Anything else, such as
-`:0` or `:20-10`, is not a position. A colon never reaches the file system through a position, so an NTFS alternate data
-stream is never opened; `src/a.py:2` is always line 2 of `src/a.py`, even if a stream or a POSIX file is literally
-named that way. Manifest evidence paths are not changed: a colon there is `rejected`.
+**Positions.** Numbers are ASCII, start at 1 and have at most seven digits, and a range must not run backwards.
+Anything else after a colon, such as `:0` or `:20-10`, is not a position, and the colon is treated as before
+(`rejected`, or ignored for a URL-like name). A backticked path whose real file name ends like a `#L` fragment is
+checked as that file.
 
-A link destination may be written `<docs/my file.md>` and may be followed by a title in quotes or parentheses. Other
-Markdown forms (reference-style links, backslash escapes, a title on another line) are not read.
+**Other link fragments.** A link's `#intro` is removed, and the message says it was not checked. In backticks,
+`src/a.py#intro` is the file name as written.
+
+**Reserved schemes.** `about`, `data`, `doi`, `fax`, `file`, `ftp`, `ftps`, `geo`, `git`, `http`, `https`, `isbn`,
+`javascript`, `localhost`, `magnet`, `mailto`, `news`, `nntp`, `sip`, `sips`, `skype`, `sms`, `ssh`, `tel`, `urn`,
+`ws`, `wss`, `xmpp`, in any letter case. To reference a file with such a name and a position, write a path with a
+slash: `./data:3`.
+
+A colon that is part of a position never reaches the file system. Other colons are refused by the path check before
+any file access, so `src/a.py:stream` is `rejected` and `src/a.py:2` is always line 2 of `src/a.py`. Manifest evidence
+paths are unchanged.
+
+**Links.** `[label](destination)`, where the destination may be written `<docs/my file.md>` and may be followed by a
+title in quotes or parentheses. Nothing else of Markdown is understood: no reference-style links, backslash escapes,
+nested brackets or parentheses, or links split over lines.

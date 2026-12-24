@@ -16,6 +16,10 @@
 | `CON.txt:3` with no slash | no finding | `rejected`, exit 1 |
 | `[r](<src/a.py>)` | `stale`, exit 1 | the file is checked |
 | `[r](src/a.py "title")`, `[r](src/a.py )` | not read | the file is checked |
+| `[r](src/a.py#intro)` | verified, fragment not mentioned | verified, fragment reported as not checked |
+| `[r](src/a.py#L0)`, `#L5-L2` in a link | verified or `stale`, fragment dropped | `unknown`, exit 3 |
+| `src/a.py#L0` in backticks, `src/a.py:2#L3` | `stale` or `rejected` (or verified, in a link), exit 0 or 1 | `unknown`, exit 3 |
+| `src/a.py:stream#L2` | `rejected`, exit 1 | `rejected`, exit 1 |
 
 A `rejected` result for traversal, an absolute path or a device name with a position now gives that reason instead of
 "colon in path". Manifest evidence, commands, options, exit-code meanings and `schema_version` 3 are unchanged.
