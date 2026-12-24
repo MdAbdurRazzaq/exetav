@@ -155,9 +155,9 @@ class FragmentsAndSuggestions(_Base):
         self.assertNotIn("#", f.suggestion)
 
     def test_backticked_fragment_keeps_its_hint_after_the_lookup(self) -> None:
-        report = self._check(["`evidence/nope.txt#L10`"])
-        f = self._one(report, "evidence/nope.txt#L10")
-        self.assertEqual(f.suggestion, GENERIC + code_note("evidence/nope.txt#L10") + FRAGMENT_HINT)
+        report = self._check(["`evidence/nope.txt#L0`"])
+        f = self._one(report, "evidence/nope.txt#L0")
+        self.assertEqual(f.suggestion, GENERIC + code_note("evidence/nope.txt#L0") + FRAGMENT_HINT)
 
     def test_rename_suggestion_still_follows_and_is_unchanged(self) -> None:
         git(self.repo, "mv", "docs/old.txt", "docs/new.txt")
@@ -184,7 +184,7 @@ class UnchangedOutcomes(_Base):
             "[a](../../outside.txt)", "[a](..\\..\\outside.txt)", "[a](/etc/passwd)", "[a](\\\\srv\\share\\x)",
             "`../outside.txt`", "`/etc/passwd`", "`\\\\srv\\share\\x.txt`", "`evidence/a.txt:stream`",
             "`evidence/a.txt::$DATA`", "[a](NUL)", "[a](con.txt)", "`evidence/aux/x.txt`", "`evidence/a.`",
-            "[a](evidence/COM1.txt)", "`evidence/a.txt:42`",
+            "[a](evidence/COM1.txt)", "`evidence/a.txt:0`",
         ]
         for case in cases:
             with self.subTest(case=case):
