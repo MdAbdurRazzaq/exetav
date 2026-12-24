@@ -1,9 +1,7 @@
-"""SIF-DEV-010: a source-location suffix on an evidence path (`src/a.py:42`, `src/a.py#L10`) gets an actionable hint.
+"""SIF-DEV-010: a source-location suffix that is rejected or reported missing gets an actionable hint.
 
-Agents write `file:line` references everywhere. In an Evidence section such a reference is rejected as "colon in path"
-(the colon can name an NTFS alternate data stream), which exits 1, and `file#L10` in backticks is reported missing.
-The classification is a security-boundary rule and is NOT changed here: status, category, message, count and exit
-code stay exactly as before. Only the `suggestion` text gains one sentence that says what to write instead.
+Changed by EXE-DEV-010: well-formed `:line` and `#L` suffixes are now removed before the path is checked, so the
+hint applies only to the malformed forms. A link's other fragments are removed as before.
 """
 
 from __future__ import annotations
@@ -35,28 +33,28 @@ class _Base(unittest.TestCase):
 
 
 class ColonLocator(_Base):
-    def test_line_suffix_keeps_status_and_message_and_names_the_fix(self) -> None:
-        report = self._check(["`src/parser.py:42`"])
-        f = self._one(report, "src/parser.py:42")
-        self.assertEqual((f.status, f.category), ("rejected", "reference"))
-        self.assertEqual(f.message, "colon in path rejected: 'src/parser.py:42'")
-        self.assertTrue(f.suggestion.startswith("Use a path inside the project root."))
-        self.assertIn("source-line locator", f.suggestion)
-        self.assertIn("'src/parser.py'", f.suggestion)
-        self.assertEqual(report.exit_code(), 1)
+    # EXE-DEV-010: a well-formed suffix is now removed and the path checked (test_exe_dev010_line_references.py).
+    # The hint remains for a suffix that is not well formed and therefore stays rejected.
+    def test_a_well_formed_suffix_is_checked_as_a_path(self) -> None:
+        for line in ("`src/parser.py:42`", "`src/parser.py:10-20`", "`src/parser.py:10:5`", "[p](src/parser.py:42)"):
+            with self.subTest(line=line):
+                report = self._check([line])
+                f = self._one(report, "src/parser.py")
+                self.assertEqual(f.status, "verified_metadata")
+                self.assertIn("was not checked", f.message)
+                self.assertEqual(report.exit_code(), 0)
 
-    def test_range_and_column_suffixes_get_the_hint(self) -> None:
-        for target in ("src/parser.py:10-20", "src/parser.py:10:5", "src/parser.py:7"):
+    def test_a_malformed_suffix_stays_rejected_and_names_the_fix(self) -> None:
+        for target in ("src/parser.py:0", "src/parser.py:20-10"):
             with self.subTest(target=target):
-                f = self._one(self._check([f"`{target}`"]), target)
-                self.assertEqual(f.status, "rejected")
+                report = self._check([f"`{target}`"])
+                f = self._one(report, target)
+                self.assertEqual((f.status, f.category), ("rejected", "reference"))
+                self.assertEqual(f.message, f"colon in path rejected: '{target}'")
+                self.assertTrue(f.suggestion.startswith("Use a path inside the project root."))
                 self.assertIn("source-line locator", f.suggestion)
                 self.assertIn("'src/parser.py'", f.suggestion)
-
-    def test_a_link_with_a_line_suffix_gets_the_hint(self) -> None:
-        f = self._one(self._check(["[p](src/parser.py:42)"]), "src/parser.py:42")
-        self.assertEqual(f.status, "rejected")
-        self.assertIn("source-line locator", f.suggestion)
+                self.assertEqual(report.exit_code(), 1)
 
     def test_a_real_alternate_data_stream_gets_no_locator_hint(self) -> None:
         for target in ("src/parser.py:secret", "src/parser.py::$DATA", "src/parser.py:", "docs/a:b.md", "src/parser.py:42x"):
@@ -67,13 +65,6 @@ class ColonLocator(_Base):
                 self.assertEqual(f[0].status, "rejected")
                 self.assertEqual(f[0].suggestion, "Use a path inside the project root.")
 
-    def test_a_bare_number_suffix_with_no_path_gets_no_hint(self) -> None:
-        # `:42` has no path in front of it; an empty example would be wrong.
-        report = self._check(["`./x:42`"])
-        f = [x for x in report.findings if x.category == "reference"]
-        self.assertEqual(f[0].suggestion.count("source-line locator"), 1)
-        self.assertIn("'./x'", f[0].suggestion)
-
     def test_a_plain_path_is_untouched(self) -> None:
         report = self._check(["`src/parser.py`"])
         f = self._one(report, "src/parser.py")
@@ -82,9 +73,9 @@ class ColonLocator(_Base):
 
 
 class FragmentLocator(_Base):
-    def test_backticked_fragment_stays_stale_and_names_the_fix(self) -> None:
-        report = self._check(["`src/parser.py#L10`"])
-        f = self._one(report, "src/parser.py#L10")
+    def test_a_malformed_backticked_fragment_stays_stale_and_names_the_fix(self) -> None:
+        report = self._check(["`src/parser.py#L0`"])
+        f = self._one(report, "src/parser.py#L0")
         self.assertEqual((f.status, f.message), ("stale", "referenced path does not exist"))
         self.assertTrue(f.suggestion.startswith("Update or remove the reference in the handoff."))
         self.assertIn("fragment", f.suggestion)

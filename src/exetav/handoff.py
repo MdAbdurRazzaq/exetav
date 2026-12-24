@@ -35,7 +35,9 @@ from prose. Recognised markers:
   grammar does not read, such as ``**Branch: main**`` or ``*Branch:* main``, produces one
   warning that it was not read, instead of vanishing.
 * Relative Markdown links ``[label](relative/path)`` and backticked paths in
-  an ``## Evidence`` section. Absolute URLs and anchors are ignored.
+  an ``## Evidence`` section. Absolute URLs and anchors are ignored. A trailing position
+  (``:42``, ``:10-20``, ``:3:7``, ``#L5``) is removed before the path is checked, and the finding
+  says it was not checked (EXE-DEV-010, ``classify_reference``).
 * Lines starting with ``Pending approval:`` are recorded as pending approvals.
 * Lines starting with ``Blocked:`` or ``Blocker:`` (optionally after a list
   bullet, an ordered marker or a blockquote marker, with a non-empty reason) are
@@ -91,7 +93,24 @@ _CODE_VALUE_RE = re.compile(r"`(?!`)(?P<code>[^`]*)`")
 _PLAIN_VALUE_RE = re.compile(r"[^\s`]+")
 _PLAIN_NAME_RE = re.compile(r"[^ \t\f\v]+")
 _SHA_RE = re.compile(r"^[0-9a-f]{7,40}$", re.I)
-_LINK_RE = re.compile(r"\[(?P<label>[^\]]*)\]\((?P<target>[^)\s]+)\)")
+# A Markdown link: `(destination)` or `(<destination>)`, then an optional title in quotes or parentheses. The plain
+# destination form is unchanged; `<...>` may hold spaces. This is not a Markdown parser: no escapes, no line breaks.
+_LINK_RE = re.compile(r"\[(?P<label>[^\]]*+)\]\((?:<(?P<angle>[^<>]*+)>|(?P<target>[^)\s]++))"
+                      r"""(?:[ \t]++(?:"[^"]*+"|'[^']*+'|\([^()]*+\)))?+[ \t]*+\)""")
+# EXE-DEV-010: a position at the end of a reference: `:N`, `:N-M`, `:N:C`, `#LN`, `#LNCn-LMCm`. ASCII digits only.
+_COUNT = r"[1-9][0-9]{0,6}"
+_POSITION_RE = re.compile(
+    rf"(?::(?P<line>{_COUNT})(?:(?P<sep>[-:])(?P<second>{_COUNT}))?"
+    rf"|#L(?P<start>{_COUNT})(?:C(?P<column>{_COUNT}))?(?:-L?(?P<end>{_COUNT})(?:C(?P<endcolumn>{_COUNT}))?)?)\Z")
+_DRIVE_RE = re.compile(r"[A-Za-z]:")
+# Without a slash or a dot, `name:3` also reads as a URI (`tel:5551234`) or a host and port (`localhost:8080`).
+_NOT_FILE_NAMES = frozenset({"about", "data", "doi", "fax", "geo", "isbn", "localhost", "magnet", "mailto", "news",
+                             "nntp", "sip", "sips", "skype", "sms", "tel", "urn", "xmpp"})
+# Usual file names with no extension: reported even when no such file is found.
+_CONVENTIONAL_NAMES = frozenset({"authors", "brewfile", "changelog", "codeowners", "containerfile", "contributing",
+                                 "copying", "dockerfile", "gemfile", "gnumakefile", "jenkinsfile", "justfile",
+                                 "licence", "license", "makefile", "notice", "procfile", "rakefile", "readme",
+                                 "vagrantfile"})
 _CODE_PATH_RE = re.compile(r"`(?P<path>[^`\s]+)`")
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(?P<title>.+?)\s*$")
 _APPROVAL_RE = re.compile(_CONTAINER + _APPROVAL_ITEM + r"Pending approval\s*:\s*"
@@ -129,6 +148,9 @@ class Reference:
     kind: str  # "link" | "evidence_path"
     target: str
     line: int
+
+    position: str = ""  # EXE-DEV-010: the removed `:42` or `#L5` suffix; `target` never holds it
+    form: str = "plain"  # see classify_reference
 
 
 @dataclass
@@ -196,6 +218,49 @@ class HandoffDocument:
 
 def is_url(target: str) -> bool:
     return bool(re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", target)) or target.startswith("#")
+
+
+def split_position(target: str) -> tuple[str, str]:
+    """Split `path` from a trailing position. Returns (target, "") when there is none that can be removed.
+
+    The path left over must not be empty or hold a colon, so no colon can reach the file system through this
+    function, and a second suffix is never removed."""
+    match = _POSITION_RE.search(target)
+    if match is None:
+        return target, ""
+    path = target[:match.start()]
+    if not path or ":" in path:
+        return target, ""
+    if match["sep"] == "-" and int(match["second"]) < int(match["line"]):
+        return target, ""
+    if match["end"] is not None:
+        first = (int(match["start"]), int(match["column"] or 0))
+        last = (int(match["end"]), int(match["endcolumn"] or first[1]))
+        if last < first:
+            return target, ""
+    return path, match[0]
+
+
+def classify_reference(target: str) -> tuple[str, str, str] | None:
+    """(path, position, form) for a reference, or None for an anchor or URL. Text only; nothing is read.
+
+    Forms: "plain" (no position), "path" (a position after an unambiguous path), "ambiguous" (dotted or
+    conventional name with no slash: also a host and port), "bare" (other name with no slash or dot) and "drive".
+    """
+    if target.startswith("#"):
+        return None
+    if _DRIVE_RE.match(target):
+        return target, "", "drive"
+    path, position = split_position(target)
+    if position:
+        if position.startswith("#") or "/" in path or "\\" in path:
+            return path, position, "path"
+        if "." in path:
+            return path, position, "ambiguous"
+        if path.lower() in _NOT_FILE_NAMES:
+            return None
+        return path, position, "ambiguous" if path.lower() in _CONVENTIONAL_NAMES else "bare"
+    return None if is_url(target) else (target, "", "plain")
 
 
 def _indent(line: str) -> int:
@@ -518,22 +583,33 @@ def parse_handoff(text: str, path_label: str) -> HandoffDocument:
             doc.test_claims.append(TestClaim(line=lineno, text=raw.strip()[:200]))
 
         for m in _LINK_RE.finditer(raw):
-            target = m.group("target")
-            if is_url(target):
+            target = m.group("angle") if m.group("angle") is not None else m.group("target")
+            if not target or target.startswith("#"):
                 continue
-            target = target.split("#", 1)[0]
-            if target and ("link", target) not in seen_refs:
-                seen_refs.add(("link", target))
-                doc.references.append(Reference(kind="link", target=target, line=lineno))
+            dropped = ""
+            if not split_position(target)[1].startswith("#"):  # any other fragment is removed, as before
+                target, mark, fragment = target.partition("#")
+                dropped = split_position("x" + mark + fragment)[1]
+            found = classify_reference(target) if target else None
+            if found is None:
+                continue
+            path, position, form = found
+            position += dropped if position else ""
+            if ("link", path, position) not in seen_refs:
+                seen_refs.add(("link", path, position))
+                doc.references.append(Reference("link", path, lineno, position, form))
 
         if in_evidence:
             for m in _CODE_PATH_RE.finditer(raw):
-                target = m.group("path")
-                if is_url(target) or "/" not in target and "." not in target:
+                found = classify_reference(m.group("path"))
+                if found is None:
                     continue
-                if ("evidence_path", target) not in seen_refs:
-                    seen_refs.add(("evidence_path", target))
-                    doc.references.append(Reference(kind="evidence_path", target=target, line=lineno))
+                path, position, form = found
+                if form == "plain" and "/" not in path and "." not in path:
+                    continue
+                if ("evidence_path", path, position) not in seen_refs:
+                    seen_refs.add(("evidence_path", path, position))
+                    doc.references.append(Reference("evidence_path", path, lineno, position, form))
 
         if len(doc.references) > MAX_REFERENCES:
             doc.warnings.append(f"reference list truncated at {MAX_REFERENCES} entries")

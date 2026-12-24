@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 from . import casecheck, gitinspect, suggest, textio
-from .handoff import HandoffDocument, Reference, parse_handoff
+from .handoff import HandoffDocument, Reference, is_url, parse_handoff
 from .manifest import Manifest, ManifestError, load_manifest
 from .paths import PathSafetyError, resolve_within
 
@@ -423,46 +423,87 @@ def _check_one_reference(root: Path, handoff_rel: str, ref: Reference, findings:
                          verifier: casecheck.CaseVerifier | None = None,
                          suggester: suggest.RenameSuggester | None = None) -> None:
     evidence = f"handoff:{ref.line}"
+    target, position = ref.target, ref.position
+    written = target + position
+    if ref.form == "drive":  # EXE-DEV-010: reported, and never looked up
+        findings.append(Finding("unknown", "reference", written,
+                                "drive-letter reference: not supported, so it was not checked", evidence,
+                                "Write the path relative to the project root."))
+        return
+    if position.startswith("#") and ref.kind == "evidence_path" and _is_literal_file(root, written):
+        target, position = written, ""  # a file whose name really ends like a fragment
+    slashless = bool(position) and ref.form in ("ambiguous", "bare")
+    note = f"; the suffix '{position}' was not checked (no line or column is verified)" if position else ""
+
+    def not_found(reason: str) -> None:
+        """A slash-less `name:3` with no such file: it may be a URI or a host and port, so never `stale`."""
+        if ref.form == "ambiguous":
+            findings.append(Finding("unknown", "reference", written,
+                                    _clip(f"ambiguous: a file with a line number, or a host and port; {reason}, "
+                                          "so nothing was verified"), evidence,
+                                    "For a file, write a path with a slash, such as './name:3'."))
+        elif ref.kind == "link" and not is_url(written):  # as before EXE-DEV-010
+            _check_one_reference(root, handoff_rel, Reference(ref.kind, written, ref.line), findings,
+                                 verifier, suggester)
+
     try:
-        relative = _link_relative(handoff_rel, ref.target) if ref.kind == "link" else ref.target
+        relative = _link_relative(handoff_rel, target) if ref.kind == "link" else target
         resolved = resolve_within(root, relative)
     except PathSafetyError as exc:
-        findings.append(Finding("rejected", "reference", ref.target, _clip(str(exc)), evidence,
-                                "Use a path inside the project root." + _locator_hint(ref.target)))
+        findings.append(Finding("rejected", "reference", written, _clip(str(exc)), evidence,
+                                "Use a path inside the project root."
+                                + ("" if position else _locator_hint(written))))
         return
     except OSError as exc:
-        findings.append(_unexaminable("reference", ref.target, exc, evidence))
+        findings.append(_unexaminable("reference", target, exc, evidence))
         return
     try:
         exists = resolved.exists()
         is_dir = exists and resolved.is_dir()
     except OSError as exc:
-        findings.append(_unexaminable("reference", ref.target, exc, evidence))
+        findings.append(_unexaminable("reference", target, exc, evidence))
+        return
+    if slashless and (not exists or is_dir):
+        not_found(f"'{target}' is a directory" if is_dir else f"no file '{target}' was found")
         return
     if not exists:
         advice = "Update or remove the reference in the handoff." + _lookup_note(ref.kind, relative)
         if suggester is not None:  # SIF-B02: advisory text only; the finding stays stale
             advice = suggester.extend(advice, relative)
-        if ref.kind == "evidence_path" and "#" in ref.target:
+        if ref.kind == "evidence_path" and "#" in target:
             advice += _FRAGMENT_HINT
-        findings.append(Finding("stale", "reference", ref.target,
-                                "referenced path does not exist", evidence, advice))
+        findings.append(Finding("stale", "reference", target,
+                                "referenced path does not exist" + note, evidence, advice))
         return
     if is_dir:
         # A directory is not inspected, so its spelling is not a claim this check makes either: the outcome is the
         # v0.2.0 one, whatever the letter case (SIF-DEV-002A R05). Only files get the exact-spelling check below.
-        findings.append(Finding("unknown", "reference", ref.target,
-                                "referenced path is a directory; not inspected", evidence))
+        findings.append(Finding("unknown", "reference", target,
+                                "referenced path is a directory; not inspected" + note, evidence))
         return
     if verifier is not None:  # SIF-B18: the spelling must be exact, not merely resolvable
         prefix = _handoff_directory_prefix(handoff_rel, relative) if ref.kind == "link" else 0
-        problem = _spelling_finding("reference", ref.target, "referenced path",
-                                    verifier.verify(Path(relative).parts, trusted_prefix=prefix), evidence)
+        case = verifier.verify(Path(relative).parts, trusted_prefix=prefix)
+        if slashless and case.outcome == casecheck.MISMATCH:  # the same answer as on a case-sensitive system
+            not_found(f"no file '{target}' was found with this letter case")
+            return
+        problem = _spelling_finding("reference", target, "referenced path", case, evidence)
         if problem is not None:
+            problem.message = _clip(problem.message + note)
             findings.append(problem)
             return
-    findings.append(Finding("verified_metadata", "reference", ref.target,
-                            "referenced file exists", evidence))
+    message = "referenced file exists" + note
+    if slashless:
+        message = (f"a file with this name exists; the suffix '{position}' was not checked (no line or column is "
+                   "verified, and if a host and port was meant, it was not checked)")
+    findings.append(Finding("verified_metadata", "reference", target, message, evidence))
+
+
+def _is_literal_file(root: Path, name: str) -> bool:
+    try:
+        return resolve_within(root, name).is_file()
+    except (PathSafetyError, OSError):
+        return False
 
 
 def _check_references(root: Path, handoff: HandoffDocument, handoff_rel: str,
