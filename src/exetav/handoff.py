@@ -136,7 +136,7 @@ _FENCE_RE = re.compile(r"^[ \t]*(?P<run>`{3,}|~{3,})(?P<info>.*)$")
 _LIST_ITEM_RE = re.compile(r"^(?P<lead>[ \t]*)(?P<marker>[-*+]|\d{1,9}[.)])(?P<gap>[ \t]*)(?P<rest>.*)$")
 _THEMATIC_BREAK_RE = re.compile(r"^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$")
 # One level of blockquote marker: up to three spaces, ">", and one optional space.
-_QUOTE_MARK_RE = re.compile(r"^[ \t]{0,3}>[ \t]?")
+_QUOTE_MARK_RE = re.compile(r"[ \t]{0,3}>[ \t]?")  # used with match(line, position)
 _TEST_CLAIM_RE = re.compile(
     r"\b(tests?|test suite|specs?|checks?|ci)\b[^.\n]{0,40}\b(pass(ed|ing)?|green|succeeded|all good)\b"
     r"|\ball tests (pass|passed)\b",
@@ -399,14 +399,14 @@ def _indent(line: str) -> int:
 def _quote_split(line: str, limit: int | None = None) -> tuple[int, str]:
     """Remove up to `limit` levels of blockquote marker. Return (levels removed, remaining text)."""
     depth = 0
-    text = line
+    end = 0  # the markers are skipped by position; copying the rest of the line per level would be quadratic
     while limit is None or depth < limit:
-        match = _QUOTE_MARK_RE.match(text)
+        match = _QUOTE_MARK_RE.match(line, end)
         if match is None:
             break
-        text = text[match.end():]
+        end = match.end()
         depth += 1
-    return depth, text
+    return depth, line[end:]
 
 
 def _list_item_content(raw: str) -> int | None:
