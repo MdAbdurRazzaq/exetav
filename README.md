@@ -63,7 +63,7 @@ there, no release is available from this document: do not use a copy from any ot
 Windows (PowerShell), in the folder that holds the files:
 
 ```powershell
-$line = Get-Content .\SHA256SUMS.txt | Where-Object { $_ -match 'exetav-0\.3\.1-py3-none-any\.whl$' }
+$line = Get-Content .\SHA256SUMS.txt | Where-Object { $_ -match 'exetav-0\.3\.2-py3-none-any\.whl$' }
 $expected = ($line -split '\s+')[0]
 $actual = (Get-FileHash -Algorithm SHA256 .\exetav-0.3.2-py3-none-any.whl).Hash
 if ($line -and $actual -eq $expected) { 'WHEEL OK' } else { 'WHEEL MISMATCH: do not install' }
@@ -79,7 +79,7 @@ python -m venv .venv
 Linux (bash), in the folder that holds the files:
 
 ```bash
-grep 'exetav-0\.3\.1-py3-none-any\.whl$' SHA256SUMS.txt | sha256sum -c -
+grep 'exetav-0\.3\.2-py3-none-any\.whl$' SHA256SUMS.txt | sha256sum -c -
 ```
 
 ```bash

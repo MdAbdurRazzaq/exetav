@@ -20,9 +20,21 @@
 | `[r](src/a.py#L0)`, `#L5-L2` in a link | verified or `stale`, fragment dropped | `unknown`, exit 3 |
 | `src/a.py#L0` in backticks, `src/a.py:2#L3` | `stale` or `rejected` (or verified, in a link), exit 0 or 1 | `unknown`, exit 3 |
 | `src/a.py:stream#L2` | `rejected`, exit 1 | `rejected`, exit 1 |
+| a path of more than 4096 characters or 128 parts | checked (could take very long) | `unknown`, exit 3, not looked up |
 
 A `rejected` result for traversal, an absolute path or a device name with a position now gives that reason instead of
-"colon in path". Manifest evidence, commands, options, exit-code meanings and `schema_version` 3 are unchanged.
+"colon in path". Commands, options, exit-code meanings and `schema_version` 3 are unchanged. Manifest evidence is
+checked as before, except for the length limit above.
+
+Parsing of large handoff files is faster and no longer slows down sharply on unusually long lines.
 
 **Check before upgrading:** a handoff with a titled or angle-bracket link to a missing file was silent or misreported and
 can now be `stale` (exit 1). See `STRUCTURED-HANDOFF.md`, section 12, and `LIMITATIONS.md`.
+
+## Upgrading from 0.3.2
+
+1. Install only from the release's own files and verify the wheel against its `SHA256SUMS.txt` first (`INSTALLATION.md`).
+   Nothing is published for 0.4.0 yet.
+2. Run your existing handoffs once and compare the results with 0.3.2 before relying on exit codes in automation.
+3. A new `unknown` (exit 3) usually means a reference is now read that was ignored before, or has a malformed position.
+4. No configuration, manifest or report format has to change. To go back, reinstall 0.3.2.

@@ -236,6 +236,9 @@ A colon that is part of a position never reaches the file system. Other colons a
 any file access, so `src/a.py:stream` is `rejected` and `src/a.py:2` is always line 2 of `src/a.py`. Manifest evidence
 paths are unchanged.
 
+**Length.** A reference of more than 4096 characters or 128 parts is `unknown` and not looked up. A path that leaves the
+root in its text is still `rejected`. The same applies to a manifest evidence path.
+
 **Links.** `[label](destination)`, where the destination may be written `<docs/my file.md>` and may be followed by a
 title in quotes or parentheses. Nothing else of Markdown is understood: no reference-style links, backslash escapes,
 nested brackets or parentheses, or links split over lines.
