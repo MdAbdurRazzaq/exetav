@@ -989,24 +989,24 @@ class MutatedSources(unittest.TestCase):
                           "stale-reference-to-staged-rename-origin", "differs between formats")
 
     def test_suggestion_that_also_changes_the_message_is_caught(self) -> None:
-        self.assertCaught([("preflight.py", '"referenced path does not exist", evidence, advice))',
-                            '"referenced path does not exist" + (" (renamed)" if "Possible new location" in advice else ""),'
+        self.assertCaught([("preflight.py", '"referenced path does not exist" + note, evidence, advice))',
+                            '"referenced path does not exist" + note + (" (renamed)" if "Possible new location" in advice else ""),'
                             ' evidence, advice))')],
                           "stale-reference-to-staged-rename-origin", "changed outside every declared rule")
 
     def test_suggestion_that_changes_a_status_is_caught(self) -> None:
-        self.assertCaught([("preflight.py", 'findings.append(Finding("stale", "reference", ref.target,\n'
-                                            '                                "referenced path does not exist", evidence, advice))',
+        self.assertCaught([("preflight.py", 'findings.append(Finding("stale", "reference", target,\n'
+                                            '                                "referenced path does not exist" + note, evidence, advice))',
                             'findings.append(Finding("stale" if advice == "Update or remove the reference in the handoff." '
-                            'else "unknown", "reference", ref.target,\n'
-                            '                                "referenced path does not exist", evidence, advice))')],
+                            'else "unknown", "reference", target,\n'
+                            '                                "referenced path does not exist" + note, evidence, advice))')],
                           "stale-reference-to-staged-rename-origin")
 
     def test_a_directory_reference_turning_stale_is_caught(self) -> None:
-        self.assertCaught([("preflight.py", 'findings.append(Finding("unknown", "reference", ref.target,\n'
-                                            '                                "referenced path is a directory; not inspected", evidence))',
-                            'findings.append(Finding("stale", "reference", ref.target,\n'
-                            '                                "referenced path is a directory; not inspected", evidence))')],
+        self.assertCaught([("preflight.py", 'findings.append(Finding("unknown", "reference", target,\n'
+                                            '                                "referenced path is a directory; not inspected" + note, evidence))',
+                            'findings.append(Finding("stale", "reference", target,\n'
+                            '                                "referenced path is a directory; not inspected" + note, evidence))')],
                           "wrong-case-directory-only-references-stay-unknown,clean-refs-exact-case")
 
     def test_an_extra_json_key_is_caught(self) -> None:
