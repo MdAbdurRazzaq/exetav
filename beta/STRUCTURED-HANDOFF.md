@@ -202,3 +202,24 @@ For a handoff at `.handoff/handoff.md`, a link `[A](evidence/a.txt)` is looked u
 backticked path `` `evidence/a.txt` `` is looked up at `evidence/a.txt`. Use `../evidence/a.txt` in the link, or the
 root-relative form in backticks, to point at the file. On POSIX a backslash in a backticked path is a literal file-name
 character, and the message says so.
+
+## 12. Line references and link forms (0.4.0)
+
+A position at the end of a reference is removed before anything is looked up, and the finding names the path only and
+says the position was not checked. Exetav never opens a referenced file to find a line.
+
+| Written | Read as |
+|---|---|
+| `src/a.py:42`, `:10-20`, `:3:7`, `#L5`, `#L5-L9`, `#L5C2-L9C4` | the file `src/a.py` |
+| `a.py:2`, `Makefile:3`, `runme:3` when that file exists | the file; a host and port, if meant, is not checked |
+| `missing.py:2`, `example.com:80`, `Rakefile:3` when no such file exists | `unknown`: ambiguous, nothing verified |
+| `localhost:8080`, `tel:5551234`, and other names with no dot, no slash and no such file | ignored (a link such as `[r](my_file:3)` that is not URL-like stays `rejected`) |
+| `C:/x`, `c:5` (drive letters) | `unknown`; never looked up |
+
+Numbers are ASCII, start at 1 and have at most seven digits, and a range must not run backwards. Anything else, such as
+`:0` or `:20-10`, is not a position. A colon never reaches the file system through a position, so an NTFS alternate data
+stream is never opened; `src/a.py:2` is always line 2 of `src/a.py`, even if a stream or a POSIX file is literally
+named that way. Manifest evidence paths are not changed: a colon there is `rejected`.
+
+A link destination may be written `<docs/my file.md>` and may be followed by a title in quotes or parentheses. Other
+Markdown forms (reference-style links, backslash escapes, a title on another line) are not read.

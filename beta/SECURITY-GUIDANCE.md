@@ -30,9 +30,9 @@ Do not treat an Exetav result as a security decision, as an approval, or as evid
 - **From 0.3.2.** On Windows it does not run `status` when a junction in the working tree leads outside the root.
   Releases 0.3.1 and earlier follow such a junction and can list outside file names in the report.
 - Reads files only inside the project root, after following symlinks and junctions. Rejects `..`, absolute paths,
-  drive letters, colons (alternate data streams) and reserved Windows device names. A handoff link or evidence target that
-  starts with letters and a colon and has no slash before it (`C:\x`, `a.py:42`) is read as a URL-like scheme and ignored
-  without a finding (`LIMITATIONS.md` L-36); it is never opened.
+  drive letters, colons (alternate data streams) and reserved Windows device names. **From 0.4.0** a trailing line or column position in a handoff
+  reference is removed before the path is checked, and a drive-letter reference is `unknown` and never looked up. Other
+  URL-like targets are ignored. Earlier releases reject `file:line` and ignore drive letters (`LIMITATIONS.md` L-35, L-36).
 - Reads the handoff and the manifest as UTF-8 text only. UTF-16 and UTF-32 input, and input that starts with more than one UTF-8 byte-order mark, is refused (exit 2) and not interpreted.
 - Writes nothing. Output goes to standard output only.
 

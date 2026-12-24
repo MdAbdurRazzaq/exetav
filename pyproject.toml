@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "exetav"
-version = "0.3.2"
+version = "0.4.0"
 description = "Exetav: Ground your next move. A lightweight, deterministic, local-first, read-only preflight that checks a Markdown AI-agent handoff against Git repository evidence. Not a sandbox for untrusted repositories."
 readme = "README.md"
 # SPDX expression (PEP 639). The copyright notice is in NOTICE (Copyright 2026 Marsh).

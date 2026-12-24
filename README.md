@@ -447,12 +447,9 @@ The most important limits (full list in `beta/LIMITATIONS.md`):
 - Every `HEAD:`, `Commit:` and `SHA:` line is a claim about the **current** revision. Historical revisions have no
   syntax and are not read (`beta/QUICKSTART.md`, section 4.2).
 - Submodules are not inspected. Reports are heuristic and may miss unusual phrasing.
-- **A reference written as `file:line`.** In an Evidence section `src/a.py:42` is `rejected` (a colon in a path can name an
-  NTFS alternate data stream) and exits 1, although the handoff does not contradict anything. The rule is a security
-  boundary and is unchanged; since SIF-DEV-010 the suggestion says what to write instead. `src/a.py#L10` in backticks is
-  `stale` (a link's `#fragment` is removed, a backticked path's is not). A target that starts with letters and a colon and has
-  no slash before it (`a.py:42`, `C:\x`, `C:/x`) is read as a URL-like scheme and ignored without a finding. See
-  `beta/LIMITATIONS.md` L-35 and L-36.
+- **Line numbers are never checked.** From 0.4.0, `src/a.py:42` and `src/a.py#L10` check that `src/a.py` exists and say
+  that the position was not checked. Some `name:42` forms stay ambiguous or ignored; see
+  `beta/STRUCTURED-HANDOFF.md`, section 12. Releases 0.3.2 and earlier reject `file:line` (`LIMITATIONS.md` L-35, L-36).
 - **New in 0.3.0.** Changed file names are read exactly from Git's NUL-delimited status. A reference
   whose letter case differs from the file system's stored name is now `stale` (it used to verify on Windows and
   macOS), and one whose spelling cannot be established is `unknown`; a reference to a directory is still not

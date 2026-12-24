@@ -206,8 +206,8 @@ the report and run again, **2** fix the input (the message names it), **3** a pe
 
 Things that look like contradictions but are about how a reference is written:
 
-- `src/parser.py:42` in Evidence is `rejected` ("colon in path"; exit 1). Write `src/parser.py`.
-- `src/parser.py#L10` in backticks is `stale`. A link `[x](src/parser.py#L10)` is fine (the fragment is removed); a backticked path is not.
+- `src/parser.py:42` and `src/parser.py#L10` check the file only; the line is not checked (from 0.4.0; earlier releases
+  reject the first and, in backticks, report the second as `stale`).
 - A reference that differs from the file only in letter case is `stale` (`Utils.py` against `utils.py`).
 
 Text encoding: save the handoff and the manifest as UTF-8. Exactly one optional leading byte-order mark is accepted; two or more exit 2. UTF-16 (for example from `Out-File -Encoding Unicode`, or the

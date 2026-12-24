@@ -172,3 +172,9 @@ Version 0.3.2 keeps `schema_version` 3, every key, every status and every exit-c
 values: `repository.blocked_reason` and `repository.status_skip_reason` have new causes, `repository.branch` is the exact
 name (a tag with the same name no longer changes it to `heads/<name>`), and a `Branch:` line is compared exactly. See
 `beta/RELEASE-NOTES-0.3.2.md`.
+
+## 0.4.0: same schema, different reference results
+
+No key, status or exit-code meaning changes. For a handoff reference with a line or column position, `subject` is now the
+path without the position and `message` ends by saying the position was not checked. Do not match a finding to the
+handoff by comparing `subject` with the written text; use `evidence`.
