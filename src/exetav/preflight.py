@@ -431,11 +431,18 @@ def _check_one_reference(root: Path, handoff_rel: str, ref: Reference, findings:
                                 "Write the path relative to the project root."))
         return
     form = ref.form
+    if _too_long(written):
+        _not_looked_up(handoff_rel, ref.kind, "reference", written, target, _TOO_LONG, _TOO_LONG_ADVICE,
+                       findings, evidence)
+        return
     if (ref.kind == "evidence_path" and (position.startswith("#") or form == "mixed") and ":" not in written
             and _is_literal_file(root, written)):
         target, position, form = written, "", "plain"  # a file whose name really ends like a fragment
     if form == "mixed":  # EXE-DEV-010A: nothing is looked up
-        _irregular_position(handoff_rel, ref, findings, evidence)
+        _not_looked_up(handoff_rel, ref.kind, "reference", target, target.partition("#")[0],
+                       "the position is malformed or there is more than one, so nothing was verified",
+                       "Write the path with at most one position, such as 'src/name.py:42' or 'src/name.py#L42'.",
+                       findings, evidence)
         return
     slashless = bool(position) and form in ("ambiguous", "bare")
     note = f"; the suffix '{position}' was not checked (no line or column is verified)" if position else ""
@@ -507,25 +514,39 @@ def _check_one_reference(root: Path, handoff_rel: str, ref: Reference, findings:
     findings.append(Finding("verified_metadata", "reference", target, message, evidence))
 
 
-def _irregular_position(handoff_rel: str, ref: Reference, findings: list[Finding], evidence: str) -> None:
-    """More than one position, or a malformed line fragment. A path that leaves the root in its text is still
-    `rejected`, and so is a colon that is not a position; everything else is `unknown`. Nothing is read."""
-    path = ref.target.partition("#")[0]
+# Longer references are not looked up: the path walk makes one system call for every component, so a reference with
+# very many of them does not finish. No path this long can be shown to have the right letter case either (casecheck).
+MAX_REFERENCE_LENGTH = 4096
+MAX_REFERENCE_COMPONENTS = 96
+
+
+def _too_long(path: str) -> bool:
+    return (len(path) > MAX_REFERENCE_LENGTH
+            or path.count("/") + path.count("\\") >= MAX_REFERENCE_COMPONENTS)
+
+
+def _not_looked_up(handoff_rel: str, kind: str, category: str, subject: str, path: str, message: str,
+                   advice: str, findings: list[Finding], evidence: str) -> None:
+    """A reference that is judged from its text alone. A path that leaves the root in its text is still `rejected`,
+    and so is a colon that is not a position; everything else is `unknown`. Nothing is read."""
     name = split_position(path)[0]
     try:
         if ":" in name:
             raise PathSafetyError(f"colon in path rejected: {name!r}")
-        if ref.kind == "link":
+        if kind == "link":
             _link_relative(handoff_rel, path)
         elif path.startswith(("/", "\\")) or ".." in path.replace("\\", "/").split("/"):
             raise PathSafetyError(f"absolute path or parent traversal rejected: {path!r}")
     except PathSafetyError as exc:
-        findings.append(Finding("rejected", "reference", ref.target, _clip(str(exc)), evidence,
+        findings.append(Finding("rejected", category, subject, _clip(str(exc)), evidence,
                                 "Use a path inside the project root."))
         return
-    findings.append(Finding("unknown", "reference", ref.target,
-                            "the position is malformed or there is more than one, so nothing was verified", evidence,
-                            "Write the path with at most one position, such as 'src/name.py:42' or 'src/name.py#L42'."))
+    findings.append(Finding("unknown", category, subject, message, evidence, advice))
+
+
+_TOO_LONG = (f"the path is too long to check (more than {MAX_REFERENCE_LENGTH} characters or "
+             f"{MAX_REFERENCE_COMPONENTS} parts), so nothing was verified")
+_TOO_LONG_ADVICE = "Write the path as it is in the project."
 
 
 def _is_literal_file(root: Path, name: str) -> bool:
@@ -547,6 +568,11 @@ def _check_manifest_evidence(root: Path, manifest: Manifest, findings: list[Find
                              suggester: suggest.RenameSuggester | None = None) -> None:
     for i, entry in enumerate(manifest.evidence):
         evidence = f"manifest:evidence[{i}]"
+        if _too_long(entry.path):
+            _not_looked_up(handoff_rel="", kind="evidence_path", category="evidence", subject=entry.path,
+                           path=entry.path, message=_TOO_LONG, advice=_TOO_LONG_ADVICE, findings=findings,
+                           evidence=evidence)
+            continue
         try:
             resolved = resolve_within(root, entry.path)
         except PathSafetyError as exc:

@@ -122,12 +122,15 @@ _CONVENTIONAL_NAMES = frozenset({"authors", "brewfile", "changelog", "codeowners
                                  "licence", "license", "makefile", "notice", "procfile", "rakefile", "readme",
                                  "vagrantfile"})
 _CODE_PATH_RE = re.compile(r"`(?P<path>[^`\s]+)`")
-_HEADING_RE = re.compile(r"^(#{1,6})\s+(?P<title>.+?)\s*$")
+# A value ends at the last character that is not white space, or is one white-space character when there is nothing
+# else. Written this way (not `.+?` before `\s*$`), a long run of spaces inside a value is scanned once.
+_VALUE = r"\S(?:.*\S)?|\s"
+_HEADING_RE = re.compile(r"^(#{1,6})\s+(?P<title>" + _VALUE + r")\s*$")
 _APPROVAL_RE = re.compile(_CONTAINER + _APPROVAL_ITEM + r"Pending approval\s*:\s*"
-                          r"(?P<text>.+?)\s*$", re.I)
+                          r"(?P<text>" + _VALUE + r")\s*$", re.I)
 # Deliberately narrow: exact, capitalised markers at the start of a line, with a non-empty reason.
 _BLOCKER_RE = re.compile(_CONTAINER + _BLOCKER_ITEM + r"(?:Blocked|Blocker):\s*"
-                         r"(?P<text>\S.*?)\s*$")
+                         r"(?P<text>\S(?:.*\S)?)\s*$")
 # A fence opens with three or more backticks or tildes and closes with the same character,
 # at least as many of them, and nothing else on the line (CommonMark rules, simplified).
 # Only spaces and tabs count as indentation; other Unicode spaces are text.
