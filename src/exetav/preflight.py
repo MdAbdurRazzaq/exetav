@@ -517,7 +517,7 @@ def _check_one_reference(root: Path, handoff_rel: str, ref: Reference, findings:
 # Longer references are not looked up: the path walk makes one system call for every component, so a reference with
 # very many of them does not finish. No path this long can be shown to have the right letter case either (casecheck).
 MAX_REFERENCE_LENGTH = 4096
-MAX_REFERENCE_COMPONENTS = 96
+MAX_REFERENCE_COMPONENTS = 128
 
 
 def _too_long(path: str) -> bool:
