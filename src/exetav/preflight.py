@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 from . import casecheck, gitinspect, suggest, textio
-from .handoff import HandoffDocument, Reference, is_url, parse_handoff
+from .handoff import HandoffDocument, Reference, is_url, parse_handoff, split_position
 from .manifest import Manifest, ManifestError, load_manifest
 from .paths import PathSafetyError, resolve_within
 
@@ -430,21 +430,29 @@ def _check_one_reference(root: Path, handoff_rel: str, ref: Reference, findings:
                                 "drive-letter reference: not supported, so it was not checked", evidence,
                                 "Write the path relative to the project root."))
         return
-    if position.startswith("#") and ref.kind == "evidence_path" and _is_literal_file(root, written):
-        target, position = written, ""  # a file whose name really ends like a fragment
-    slashless = bool(position) and ref.form in ("ambiguous", "bare")
+    form = ref.form
+    if (ref.kind == "evidence_path" and (position.startswith("#") or form == "mixed") and ":" not in written
+            and _is_literal_file(root, written)):
+        target, position, form = written, "", "plain"  # a file whose name really ends like a fragment
+    if form == "mixed":  # EXE-DEV-010A: nothing is looked up
+        _irregular_position(handoff_rel, ref, findings, evidence)
+        return
+    slashless = bool(position) and form in ("ambiguous", "bare")
     note = f"; the suffix '{position}' was not checked (no line or column is verified)" if position else ""
+    if ref.fragment:
+        note = f"; the fragment '{_clip(ref.fragment)}' was not checked"
 
     def not_found(reason: str) -> None:
         """A slash-less `name:3` with no such file: it may be a URI or a host and port, so never `stale`."""
-        if ref.form == "ambiguous":
+        if form == "ambiguous":
             findings.append(Finding("unknown", "reference", written,
                                     _clip(f"ambiguous: a file with a line number, or a host and port; {reason}, "
                                           "so nothing was verified"), evidence,
                                     "For a file, write a path with a slash, such as './name:3'."))
-        elif ref.kind == "link" and not is_url(written):  # as before EXE-DEV-010
-            _check_one_reference(root, handoff_rel, Reference(ref.kind, written, ref.line), findings,
-                                 verifier, suggester)
+        elif ref.kind == "link" and not is_url(written):  # the colon rejection of earlier releases, not looked up
+            findings.append(Finding("rejected", "reference", written,
+                                    _clip(f"colon in path rejected: {_link_relative(handoff_rel, written)!r}"),
+                                    evidence, "Use a path inside the project root." + _locator_hint(written)))
 
     try:
         relative = _link_relative(handoff_rel, target) if ref.kind == "link" else target
@@ -497,6 +505,27 @@ def _check_one_reference(root: Path, handoff_rel: str, ref: Reference, findings:
         message = (f"a file with this name exists; the suffix '{position}' was not checked (no line or column is "
                    "verified, and if a host and port was meant, it was not checked)")
     findings.append(Finding("verified_metadata", "reference", target, message, evidence))
+
+
+def _irregular_position(handoff_rel: str, ref: Reference, findings: list[Finding], evidence: str) -> None:
+    """More than one position, or a malformed line fragment. A path that leaves the root in its text is still
+    `rejected`, and so is a colon that is not a position; everything else is `unknown`. Nothing is read."""
+    path = ref.target.partition("#")[0]
+    name = split_position(path)[0]
+    try:
+        if ":" in name:
+            raise PathSafetyError(f"colon in path rejected: {name!r}")
+        if ref.kind == "link":
+            _link_relative(handoff_rel, path)
+        elif path.startswith(("/", "\\")) or ".." in path.replace("\\", "/").split("/"):
+            raise PathSafetyError(f"absolute path or parent traversal rejected: {path!r}")
+    except PathSafetyError as exc:
+        findings.append(Finding("rejected", "reference", ref.target, _clip(str(exc)), evidence,
+                                "Use a path inside the project root."))
+        return
+    findings.append(Finding("unknown", "reference", ref.target,
+                            "the position is malformed or there is more than one, so nothing was verified", evidence,
+                            "Write the path with at most one position, such as 'src/name.py:42' or 'src/name.py#L42'."))
 
 
 def _is_literal_file(root: Path, name: str) -> bool:

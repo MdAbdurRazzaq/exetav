@@ -123,14 +123,12 @@ class MalformedSuffixes(_Base):
                     self.assertEqual([f.status for f in found], ["rejected"])
                     self.assertEqual(code, 1)
 
-    def test_malformed_fragments_behave_as_before(self) -> None:
-        for suffix in ("#L0", "#L5-L2", "#L2C0", "#Lx", "#L2-"):
-            with self.subTest(suffix=suffix):
-                self.assert_one(f"`src/a.py{suffix}`", "stale", "src/a.py" + suffix, 1)
-                self.assert_one(f"[r](src/a.py{suffix})", "verified_metadata", "src/a.py", 0)
-
-    def test_a_nested_suffix_is_not_verified_as_a_backticked_path(self) -> None:
-        self.assert_one("`src/a.py:2#L3`", "rejected", "src/a.py:2#L3", 1)
+    def test_malformed_line_fragments_and_nested_suffixes_verify_nothing(self) -> None:
+        # EXE-DEV-010A: one answer for both forms (test_exe_dev010a_hardening.py).
+        for target in ("src/a.py#L0", "src/a.py#L5-L2", "src/a.py#L2C0", "src/a.py#L2-", "src/a.py:2#L3"):
+            with self.subTest(target=target):
+                self.assert_one(f"`{target}`", "unknown", target, 3, "nothing was verified")
+                self.assert_one(f"[r]({target})", "unknown", target, 3, "nothing was verified")
 
 
 class SlashLess(_Base):

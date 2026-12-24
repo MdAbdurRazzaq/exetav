@@ -35,9 +35,11 @@ from prose. Recognised markers:
   grammar does not read, such as ``**Branch: main**`` or ``*Branch:* main``, produces one
   warning that it was not read, instead of vanishing.
 * Relative Markdown links ``[label](relative/path)`` and backticked paths in
-  an ``## Evidence`` section. Absolute URLs and anchors are ignored. A trailing position
+  an ``## Evidence`` section. Anchors and URIs are ignored: a reserved scheme (such as ``http:``,
+  ``file:`` or ``data:``) or any scheme followed by ``//`` is never a file. One trailing position
   (``:42``, ``:10-20``, ``:3:7``, ``#L5``) is removed before the path is checked, and the finding
-  says it was not checked (EXE-DEV-010, ``classify_reference``).
+  says it was not checked. More than one position, or a malformed ``#L`` fragment, verifies
+  nothing (``classify_reference``). Links are found in one pass over each line (``iter_links``).
 * Lines starting with ``Pending approval:`` are recorded as pending approvals.
 * Lines starting with ``Blocked:`` or ``Blocker:`` (optionally after a list
   bullet, an ordered marker or a blockquote marker, with a non-empty reason) are
@@ -68,6 +70,7 @@ separators are ordinary characters.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 MAX_HANDOFF_BYTES = 1024 * 1024
@@ -93,19 +96,26 @@ _CODE_VALUE_RE = re.compile(r"`(?!`)(?P<code>[^`]*)`")
 _PLAIN_VALUE_RE = re.compile(r"[^\s`]+")
 _PLAIN_NAME_RE = re.compile(r"[^ \t\f\v]+")
 _SHA_RE = re.compile(r"^[0-9a-f]{7,40}$", re.I)
-# A Markdown link: `(destination)` or `(<destination>)`, then an optional title in quotes or parentheses. The plain
-# destination form is unchanged; `<...>` may hold spaces. This is not a Markdown parser: no escapes, no line breaks.
-_LINK_RE = re.compile(r"\[(?P<label>[^\]]*+)\]\((?:<(?P<angle>[^<>]*+)>|(?P<target>[^)\s]++))"
-                      r"""(?:[ \t]++(?:"[^"]*+"|'[^']*+'|\([^()]*+\)))?+[ \t]*+\)""")
+# Markdown links are matched by `iter_links`, in one pass over the line.
+_LINK_TERMINATOR_RE = re.compile(r"[)\s]")
+_ANGLE_STOP_RE = re.compile(r"[<>]")
+_PAREN_RE = re.compile(r"[()]")
+_NOT_GAP_RE = re.compile(r"[^ \t]")
+_QUOTE_RES = {'"': re.compile('"'), "'": re.compile("'")}
 # EXE-DEV-010: a position at the end of a reference: `:N`, `:N-M`, `:N:C`, `#LN`, `#LNCn-LMCm`. ASCII digits only.
 _COUNT = r"[1-9][0-9]{0,6}"
 _POSITION_RE = re.compile(
     rf"(?::(?P<line>{_COUNT})(?:(?P<sep>[-:])(?P<second>{_COUNT}))?"
     rf"|#L(?P<start>{_COUNT})(?:C(?P<column>{_COUNT}))?(?:-L?(?P<end>{_COUNT})(?:C(?P<endcolumn>{_COUNT}))?)?)\Z")
 _DRIVE_RE = re.compile(r"[A-Za-z]:")
-# Without a slash or a dot, `name:3` also reads as a URI (`tel:5551234`) or a host and port (`localhost:8080`).
-_NOT_FILE_NAMES = frozenset({"about", "data", "doi", "fax", "geo", "isbn", "localhost", "magnet", "mailto", "news",
-                             "nntp", "sip", "sips", "skype", "sms", "tel", "urn", "xmpp"})
+# A scheme from this list, or any scheme followed by `//`, is a URI and never a file, even if a file has that name
+# (write `./data:3` for the file). Without this, `name:3` with no slash could also be a host and port.
+_RESERVED_SCHEMES = frozenset({"about", "data", "doi", "fax", "file", "ftp", "ftps", "geo", "git", "http", "https",
+                               "isbn", "javascript", "localhost", "magnet", "mailto", "news", "nntp", "sip", "sips",
+                               "skype", "sms", "ssh", "tel", "urn", "ws", "wss", "xmpp"})
+_SCHEME_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*")
+_LINE_FRAGMENT_RE = re.compile(r"#L\d")
+_LINE_FRAGMENT_CHARS = "0123456789CL:#-"
 # Usual file names with no extension: reported even when no such file is found.
 _CONVENTIONAL_NAMES = frozenset({"authors", "brewfile", "changelog", "codeowners", "containerfile", "contributing",
                                  "copying", "dockerfile", "gemfile", "gnumakefile", "jenkinsfile", "justfile",
@@ -151,6 +161,7 @@ class Reference:
 
     position: str = ""  # EXE-DEV-010: the removed `:42` or `#L5` suffix; `target` never holds it
     form: str = "plain"  # see classify_reference
+    fragment: str = ""  # removed from a link, not a position, not checked
 
 
 @dataclass
@@ -241,26 +252,135 @@ def split_position(target: str) -> tuple[str, str]:
     return path, match[0]
 
 
-def classify_reference(target: str) -> tuple[str, str, str] | None:
-    """(path, position, form) for a reference, or None for an anchor or URL. Text only; nothing is read.
+def is_reserved_uri(target: str) -> bool:
+    scheme, mark, rest = target.partition(":")
+    if not mark or _SCHEME_RE.fullmatch(scheme) is None:
+        return False
+    return rest.startswith("//") or scheme.lower() in _RESERVED_SCHEMES
+
+
+def _line_fragment(target: str) -> int | None:
+    """Where a trailing `#L<digit>...` starts, whether or not it is a well-formed position. Linear."""
+    tail_from = len(target.rstrip(_LINE_FRAGMENT_CHARS))
+    match = _LINE_FRAGMENT_RE.search(target, tail_from)
+    return match.start() if match else None
+
+
+def classify_reference(target: str, *, link: bool = False) -> tuple[str, str, str, str] | None:
+    """(path, position, form, fragment) for a reference, or None for an anchor or URI. Text only; nothing is read.
 
     Forms: "plain" (no position), "path" (a position after an unambiguous path), "ambiguous" (dotted or
-    conventional name with no slash: also a host and port), "bare" (other name with no slash or dot) and "drive".
+    conventional name with no slash: also a host and port), "bare" (other name with no slash or dot), "drive" and
+    "mixed" (more than one position, or a malformed line fragment: `path` is the whole text). `fragment` is what
+    was removed from a link and is not a position.
     """
     if target.startswith("#"):
         return None
     if _DRIVE_RE.match(target):
-        return target, "", "drive"
+        return target, "", "drive", ""
+    if is_reserved_uri(target):
+        return None
+    base, mark, rest = target.partition("#")
+    if mark and split_position(base)[1]:  # `name:3#anything`
+        return target, "", "mixed", ""
+    fragment = ""
+    like = _line_fragment(target)
+    if like is not None:
+        prefix = target[:like]
+        if ":" in prefix and is_url(target) and not split_position(prefix)[1]:
+            return None
+        if split_position(target) != (prefix, target[like:]):
+            return target, "", "mixed", ""
+    elif link and mark:  # any other fragment of a link is not part of its path
+        if not base:
+            return None
+        target, fragment = base, mark + rest
     path, position = split_position(target)
     if position:
         if position.startswith("#") or "/" in path or "\\" in path:
-            return path, position, "path"
+            return path, position, "path", fragment
         if "." in path:
-            return path, position, "ambiguous"
-        if path.lower() in _NOT_FILE_NAMES:
-            return None
-        return path, position, "ambiguous" if path.lower() in _CONVENTIONAL_NAMES else "bare"
-    return None if is_url(target) else (target, "", "plain")
+            return path, position, "ambiguous", fragment
+        return path, position, "ambiguous" if path.lower() in _CONVENTIONAL_NAMES else "bare", fragment
+    return None if is_url(target) else (target, "", "plain", fragment)
+
+
+class _Next:
+    """The first match of `pattern` at or after `pos`. It scans again only past its previous answer, so calls with
+    rising positions cost one pass over the text in total."""
+
+    __slots__ = ("pattern", "text", "scanned", "start", "found")
+
+    def __init__(self, pattern: re.Pattern, text: str, scanned: list[int]) -> None:
+        self.pattern, self.text, self.scanned = pattern, text, scanned
+        self.start, self.found = 1, 0
+
+    def __call__(self, pos: int) -> int:
+        if not self.start <= pos <= self.found:
+            match = self.pattern.search(self.text, pos)
+            self.start, self.found = pos, match.start() if match else len(self.text)
+            self.scanned[0] += self.found - pos + 1
+        return self.found
+
+
+class _Tail:
+    """What may follow a link destination: an optional title, spaces, and `)`."""
+
+    def __init__(self, text: str, scanned: list[int]) -> None:
+        self.text = text
+        self.gap = _Next(_NOT_GAP_RE, text, scanned)
+        self.after_title = _Next(_NOT_GAP_RE, text, scanned)
+        self.quotes = {mark: _Next(pattern, text, scanned) for mark, pattern in _QUOTE_RES.items()}
+        self.paren = _Next(_PAREN_RE, text, scanned)
+
+    def end(self, pos: int) -> int | None:
+        """The position after the closing `)`, or None."""
+        text, size = self.text, len(self.text)
+        close = self.gap(pos)
+        if pos < close < size:  # a title needs space before it
+            mark, title_end = text[close], None
+            if mark in self.quotes:
+                title_end = self.quotes[mark](close + 1)
+            elif mark == "(":
+                title_end = self.paren(close + 1)
+                mark = ")"
+            if title_end is not None and title_end < size and text[title_end] == mark:
+                close = self.after_title(title_end + 1)
+        return close + 1 if close < size and text[close] == ")" else None
+
+
+def iter_links(line: str, scanned: list[int] | None = None) -> Iterator[tuple[str | None, str | None]]:
+    """(angle destination, plain destination) for each link in one line, left to right, without overlaps.
+
+    The grammar is `[label](destination)` or `[label](<destination>)`, each with an optional `"title"`, `'title'` or
+    `(title)`. A label has no `]`; a plain destination has no space or `)`; `<...>` has no `<` or `>`. This is not a
+    Markdown parser: no escapes, no nesting, no line breaks. `scanned[0]` counts characters looked at (for tests).
+    """
+    counter = scanned if scanned is not None else [0]
+    plain_stop = _Next(_LINK_TERMINATOR_RE, line, counter)
+    angle_stop = _Next(_ANGLE_STOP_RE, line, counter)
+    plain_tail, angle_tail = _Tail(line, counter), _Tail(line, counter)
+    done = 0  # end of the previous link
+    close = line.find("](")
+    while close != -1:
+        lowest = max(done, line.rfind("]", done, close) + 1)
+        counter[0] += close - lowest
+        if line.find("[", lowest, close) != -1:
+            start, end, found = close + 2, None, (None, None)
+            if line.startswith("<", start):
+                stop = angle_stop(start + 1)
+                if stop < len(line) and line[stop] == ">":
+                    end, found = angle_tail.end(stop + 1), (line[start + 1:stop], None)
+            if end is None:
+                stop = plain_stop(start)
+                if stop > start:
+                    end = plain_tail.end(stop)
+                    if end is not None:
+                        found = (None, line[start:stop])
+            if end is not None:
+                done = end
+                yield found
+        close = line.find("](", max(close + 1, done))
 
 
 def _indent(line: str) -> int:
@@ -443,7 +563,7 @@ def _scan_blocks(lines: list[str]) -> tuple[list[str], int | None]:
 def _would_extract(raw: str) -> bool:
     """True when a line would have produced a finding if it had been read as text."""
     return bool(_META_RE.match(raw) or _META_NEAR_RE.match(raw) or _APPROVAL_RE.match(raw) or _BLOCKER_RE.match(raw)
-                or _TEST_CLAIM_RE.search(raw) or _LINK_RE.search(raw))
+                or _TEST_CLAIM_RE.search(raw) or next(iter_links(raw), None) is not None)
 
 
 def _split_lines(text: str) -> list[str]:
@@ -523,7 +643,7 @@ def _branch_conflict(branches: list[BranchAssertion]) -> str | None:
 def parse_handoff(text: str, path_label: str) -> HandoffDocument:
     doc = HandoffDocument(path_label=path_label)
     in_evidence = False
-    seen_refs: set[tuple[str, str]] = set()
+    seen_refs: dict[tuple[str, str, str], int] = {}
     lines = _split_lines(text)
     kinds, unclosed_line = _scan_blocks(lines)
 
@@ -582,33 +702,29 @@ def parse_handoff(text: str, path_label: str) -> HandoffDocument:
         if _TEST_CLAIM_RE.search(raw):
             doc.test_claims.append(TestClaim(line=lineno, text=raw.strip()[:200]))
 
-        for m in _LINK_RE.finditer(raw):
-            target = m.group("angle") if m.group("angle") is not None else m.group("target")
-            if not target or target.startswith("#"):
-                continue
-            dropped = ""
-            if not split_position(target)[1].startswith("#"):  # any other fragment is removed, as before
-                target, mark, fragment = target.partition("#")
-                dropped = split_position("x" + mark + fragment)[1]
-            found = classify_reference(target) if target else None
+        for angle, plain in iter_links(raw):
+            target = angle if angle is not None else plain
+            found = classify_reference(target, link=True) if target else None
             if found is None:
                 continue
-            path, position, form = found
-            position += dropped if position else ""
-            if ("link", path, position) not in seen_refs:
-                seen_refs.add(("link", path, position))
-                doc.references.append(Reference("link", path, lineno, position, form))
+            path, position, form, fragment = found
+            key = ("link", path, position)
+            if key not in seen_refs:
+                seen_refs[key] = len(doc.references)
+                doc.references.append(Reference("link", path, lineno, position, form, fragment))
+            elif fragment and not doc.references[seen_refs[key]].fragment:
+                doc.references[seen_refs[key]].fragment = fragment
 
         if in_evidence:
             for m in _CODE_PATH_RE.finditer(raw):
                 found = classify_reference(m.group("path"))
                 if found is None:
                     continue
-                path, position, form = found
+                path, position, form, _ = found
                 if form == "plain" and "/" not in path and "." not in path:
                     continue
                 if ("evidence_path", path, position) not in seen_refs:
-                    seen_refs.add(("evidence_path", path, position))
+                    seen_refs[("evidence_path", path, position)] = len(doc.references)
                     doc.references.append(Reference("evidence_path", path, lineno, position, form))
 
         if len(doc.references) > MAX_REFERENCES:

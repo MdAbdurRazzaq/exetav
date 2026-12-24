@@ -74,8 +74,8 @@ class ColonLocator(_Base):
 
 class FragmentLocator(_Base):
     def test_a_malformed_backticked_fragment_stays_stale_and_names_the_fix(self) -> None:
-        report = self._check(["`src/parser.py#L0`"])
-        f = self._one(report, "src/parser.py#L0")
+        report = self._check(["`src/parser.py#intro`"])
+        f = self._one(report, "src/parser.py#intro")
         self.assertEqual((f.status, f.message), ("stale", "referenced path does not exist"))
         self.assertTrue(f.suggestion.startswith("Update or remove the reference in the handoff."))
         self.assertIn("fragment", f.suggestion)

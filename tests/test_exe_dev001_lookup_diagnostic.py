@@ -155,9 +155,9 @@ class FragmentsAndSuggestions(_Base):
         self.assertNotIn("#", f.suggestion)
 
     def test_backticked_fragment_keeps_its_hint_after_the_lookup(self) -> None:
-        report = self._check(["`evidence/nope.txt#L0`"])
-        f = self._one(report, "evidence/nope.txt#L0")
-        self.assertEqual(f.suggestion, GENERIC + code_note("evidence/nope.txt#L0") + FRAGMENT_HINT)
+        report = self._check(["`evidence/nope.txt#intro`"])
+        f = self._one(report, "evidence/nope.txt#intro")
+        self.assertEqual(f.suggestion, GENERIC + code_note("evidence/nope.txt#intro") + FRAGMENT_HINT)
 
     def test_rename_suggestion_still_follows_and_is_unchanged(self) -> None:
         git(self.repo, "mv", "docs/old.txt", "docs/new.txt")
