@@ -34,7 +34,7 @@ from pathlib import Path, PurePosixPath
 from . import casecheck, gitinspect, suggest, textio
 from .handoff import HandoffDocument, Reference, is_url, parse_handoff, split_position
 from .manifest import Manifest, ManifestError, load_manifest
-from .paths import PathSafetyError, resolve_within
+from .paths import PathSafetyError, _check_windows_components, resolve_within
 
 MAX_HASH_BYTES = 50 * 1024 * 1024
 MAX_HANDOFF_BYTES = 1024 * 1024
@@ -526,17 +526,23 @@ def _too_long(path: str) -> bool:
 
 
 def _not_looked_up(handoff_rel: str, kind: str, category: str, subject: str, path: str, message: str,
-                   advice: str, findings: list[Finding], evidence: str) -> None:
-    """A reference that is judged from its text alone. A path that leaves the root in its text is still `rejected`,
-    and so is a colon that is not a position; everything else is `unknown`. Nothing is read."""
-    name = split_position(path)[0]
+                   advice: str, findings: list[Finding], evidence: str, *, positions: bool = True) -> None:
+    """A reference that is judged from its text alone. What `resolve_within` rejects from the text is still
+    `rejected` (a path that leaves the root, a colon that is not a position, a reserved or altered Windows name, a
+    NUL byte); everything else is `unknown`. Nothing is read."""
+    name = split_position(path)[0] if positions else path  # a manifest path is never split
     try:
         if ":" in name:
             raise PathSafetyError(f"colon in path rejected: {name!r}")
         if kind == "link":
-            _link_relative(handoff_rel, path)
+            relative = _link_relative(handoff_rel, path)
         elif path.startswith(("/", "\\")) or ".." in path.replace("\\", "/").split("/"):
             raise PathSafetyError(f"absolute path or parent traversal rejected: {path!r}")
+        else:
+            relative = path
+        if "\x00" in relative:
+            raise PathSafetyError("path contains NUL byte")
+        _check_windows_components(split_position(relative)[0] if positions else relative)
     except PathSafetyError as exc:
         findings.append(Finding("rejected", category, subject, _clip(str(exc)), evidence,
                                 "Use a path inside the project root."))
@@ -563,15 +569,35 @@ def _check_references(root: Path, handoff: HandoffDocument, handoff_rel: str,
         _check_one_reference(root, handoff_rel, ref, findings, verifier, suggester)
 
 
+def _digest_once(path: Path, known: dict) -> tuple[str | None, str | None]:
+    """`_sha256_file`, reading a file once per run however many manifest entries name it (EXE-MISSION-003).
+
+    A digest is reused only while the file's identity, size and times are unchanged, and never across runs."""
+    try:
+        before = path.stat()
+    except OSError:
+        return _sha256_file(path)
+    if not before.st_ino:  # no stable identity on this file system
+        return _sha256_file(path)
+    key = (str(path), before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+    if key in known:
+        return known[key], None
+    digest, note = _sha256_file(path)
+    if digest is not None:
+        known[key] = digest
+    return digest, note
+
+
 def _check_manifest_evidence(root: Path, manifest: Manifest, findings: list[Finding],
                              verifier: casecheck.CaseVerifier | None = None,
                              suggester: suggest.RenameSuggester | None = None) -> None:
+    known: dict = {}
     for i, entry in enumerate(manifest.evidence):
         evidence = f"manifest:evidence[{i}]"
         if _too_long(entry.path):
             _not_looked_up(handoff_rel="", kind="evidence_path", category="evidence", subject=entry.path,
                            path=entry.path, message=_TOO_LONG, advice=_TOO_LONG_ADVICE, findings=findings,
-                           evidence=evidence)
+                           evidence=evidence, positions=False)
             continue
         try:
             resolved = resolve_within(root, entry.path)
@@ -603,7 +629,7 @@ def _check_manifest_evidence(root: Path, manifest: Manifest, findings: list[Find
             findings.append(Finding("verified_metadata", "evidence", entry.path,
                                     "evidence file exists; no hash recorded", evidence))
             continue
-        digest, note = _sha256_file(resolved)
+        digest, note = _digest_once(resolved, known)
         if digest is None:
             findings.append(Finding("unknown", "evidence", entry.path, note or "hash unavailable", evidence))
         elif digest == entry.sha256:

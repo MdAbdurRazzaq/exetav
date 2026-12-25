@@ -233,11 +233,13 @@ checked as that file.
 slash: `./data:3`.
 
 A colon that is part of a position never reaches the file system. Other colons are refused by the path check before
-any file access, so `src/a.py:stream` is `rejected` and `src/a.py:2` is always line 2 of `src/a.py`. Manifest evidence
-paths are unchanged.
+any file access, so `src/a.py:stream` is `rejected` and `src/a.py:2` is always line 2 of `src/a.py`. A manifest evidence
+path is never split into a position: a colon in it is `rejected`.
 
-**Length.** A reference of more than 4096 characters or 128 parts is `unknown` and not looked up. A path that leaves the
-root in its text is still `rejected`. The same applies to a manifest evidence path.
+**Length.** A reference or manifest evidence path of more than 4096 characters or 128 parts is not looked up. It is
+`unknown`, unless its text alone shows that it must be `rejected`: it leaves the root, holds a colon that is not a
+position, or holds a reserved Windows device name or a name ending in a dot or a space. Links inside the file system
+cannot be judged without a lookup.
 
 **Links.** `[label](destination)`, where the destination may be written `<docs/my file.md>` and may be followed by a
 title in quotes or parentheses. Nothing else of Markdown is understood: no reference-style links, backslash escapes,

@@ -20,11 +20,11 @@
 | `[r](src/a.py#L0)`, `#L5-L2` in a link | verified or `stale`, fragment dropped | `unknown`, exit 3 |
 | `src/a.py#L0` in backticks, `src/a.py:2#L3` | `stale` or `rejected` (or verified, in a link), exit 0 or 1 | `unknown`, exit 3 |
 | `src/a.py:stream#L2` | `rejected`, exit 1 | `rejected`, exit 1 |
-| a path of more than 4096 characters or 128 parts | checked (could take very long) | `unknown`, exit 3, not looked up |
+| a path of more than 4096 characters or 128 parts | checked (could take very long) | not looked up: `unknown`, exit 3, or `rejected` when its text alone shows it |
 
 A `rejected` result for traversal, an absolute path or a device name with a position now gives that reason instead of
-"colon in path". Commands, options, exit-code meanings and `schema_version` 3 are unchanged. Manifest evidence is
-checked as before, except for the length limit above.
+"colon in path". Commands, options, exit-code meanings and `schema_version` 3 are unchanged. Manifest evidence gets the
+same verdicts as before, except for the length limit above; a file named by many entries is now read once per run.
 
 Parsing of large handoff files is faster and no longer slows down sharply on unusually long lines.
 
