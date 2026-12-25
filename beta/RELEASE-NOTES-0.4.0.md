@@ -1,6 +1,8 @@
-# Exetav 0.4.0: release notes (draft, not published)
+# Exetav 0.4.0: release notes
 
-0.4.0 is a local candidate. It has not been independently reviewed, hosted-validated or released.
+0.4.0 checks `file:line` references and reads large or unusual input faster. It is a beta, not a production
+certification. Release files, when a `v0.4.0` release exists, are its assets on the project's GitHub releases page
+(`README.md`, "Install"). This document does not describe a package-index install.
 
 ## What changes
 
@@ -31,10 +33,23 @@ Parsing of large handoff files is faster and no longer slows down sharply on unu
 **Check before upgrading:** a handoff with a titled or angle-bracket link to a missing file was silent or misreported and
 can now be `stale` (exit 1). See `STRUCTURED-HANDOFF.md`, section 12, and `LIMITATIONS.md`.
 
+## Known limits
+
+* A manifest near its 512 KiB limit that names thousands of missing paths still takes tens of seconds, and hashing
+  time grows with the size of the files a manifest names (`LIMITATIONS.md`, L-44 and L-46). For input you did not
+  write, use a timeout.
+* Run Exetav when nothing else is writing to the repository (L-46).
+
 ## Upgrading from 0.3.2
 
-1. Install only from the release's own files and verify the wheel against its `SHA256SUMS.txt` first (`INSTALLATION.md`).
-   Nothing is published for 0.4.0 yet.
-2. Run your existing handoffs once and compare the results with 0.3.2 before relying on exit codes in automation.
-3. A new `unknown` (exit 3) usually means a reference is now read that was ignored before, or has a malformed position.
-4. No configuration, manifest or report format has to change. To go back, reinstall 0.3.2.
+1. Download `exetav-0.4.0-py3-none-any.whl` and `SHA256SUMS.txt` from the `v0.4.0` release into one new folder.
+2. Verify the wheel as `README.md` ("Install") shows. Do not install it if the check does not print `WHEEL OK`
+   (Windows) or `OK` (Linux).
+3. In the environment that holds 0.3.2, run
+   `python -m pip install --no-index --no-deps --upgrade ./exetav-0.4.0-py3-none-any.whl`, or install into a new one.
+4. `exetav --version` must print `exetav 0.4.0`.
+5. Run your existing handoffs once and compare with 0.3.2 before relying on exit codes in automation. A new `unknown`
+   (exit 3) usually means a reference that was ignored before is now read, or has a malformed position.
+
+No configuration, manifest or report format changes. To go back, verify the 0.3.2 wheel against the 0.3.2
+`SHA256SUMS.txt` and run `python -m pip install --no-index --no-deps --force-reinstall ./exetav-0.3.2-py3-none-any.whl`.

@@ -1,6 +1,6 @@
 # Security policy
 
-Status: applies to Exetav 0.3.2 and to the earlier releases named below. The owner verified the
+Status: applies to Exetav 0.4.0 and to the earlier releases named below. The owner verified the
 configuration of private vulnerability reporting; a test report's delivery has not been recorded.
 
 Exetav is a read-only preflight tool. It is not a sandbox: it does not make an untrusted repository safe to open,
@@ -9,9 +9,9 @@ point Exetav at a repository you do not control.
 
 ## Supported versions
 
-**Exetav 0.3.2** is the version this source tree describes. A version is supported once it has a release on the project's [GitHub releases page](https://github.com/MdAbdurRazzaq/exetav/releases); this file does not state which releases exist.
+**Exetav 0.4.0** is the version this source tree describes. A version is supported once it has a release on the project's [GitHub releases page](https://github.com/MdAbdurRazzaq/exetav/releases); this file does not state which releases exist.
 
-Siftelo 0.2.0 (the [`v0.2.0` GitHub prerelease](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0), published under the old name) is a historical release. Report problems against Exetav 0.3.2 where you can reproduce them there, and say which version you used.
+Siftelo 0.2.0 (the [`v0.2.0` GitHub prerelease](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0), published under the old name) is a historical release. Report problems against Exetav 0.4.0 where you can reproduce them there, and say which version you used.
 
 The published 0.1.0 early beta ([`v0.1.0`](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.1.0)) remains
 published and is not withdrawn. It receives no backported fixes. No earlier version has
@@ -21,7 +21,7 @@ been published.
 
 Releases 0.1.0, 0.2.0, 0.3.0 and 0.3.1 can read outside the project root, or report a match that is not one, when
 pointed at a repository or handoff that someone else prepared. This was reproduced on Windows with the released wheels;
-they were not tested on Linux or macOS, where any effect is inferred from the source. Upgrade to 0.3.2. Details and what to do meanwhile are in
+they were not tested on Linux or macOS, where any effect is inferred from the source. Upgrade to 0.3.2 or later. Details and what to do meanwhile are in
 `beta/RELEASE-NOTES-0.3.2.md` and the [security advisories](https://github.com/MdAbdurRazzaq/exetav/security/advisories). Releases 0.3.1 and
 earlier receive no backported fixes.
 

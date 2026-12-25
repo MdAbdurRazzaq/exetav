@@ -1,6 +1,6 @@
 # Exetav: licensing, provenance and attribution (written for 0.2.0, published as Siftelo)
 
-> **Version note.** This document describes Exetav `0.3.2`. Publication status: see the project's GitHub releases page. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. Licence, NOTICE and provenance statements are unchanged. The wheel and source distribution carry `LICENSE` and `NOTICE`.
+> **Version note.** This document describes Exetav `0.4.0`. Publication status: see the project's GitHub releases page. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. Licence, NOTICE and provenance statements are unchanged. The wheel and source distribution carry `LICENSE` and `NOTICE`.
 
 Status: licence **Apache-2.0** (owner-approved). Copyright notice **`Copyright 2026 Marsh`** (owner-approved, TRC-014A).
 **Rights and provenance: good-faith confirmation by the owner** (section 5).

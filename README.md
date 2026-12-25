@@ -29,9 +29,9 @@ checks these behaviours for the cases it covers. It uses only the Python standar
 **New here?** Start with [`beta/START-HERE-EXETAV.md`](beta/START-HERE-EXETAV.md): install, a synthetic
 demonstration and the expected results, for Windows and Linux.
 
-**Version: Exetav 0.3.2.** This document describes Exetav 0.3.2, a security and correctness release. Publication status: see the project's [GitHub releases page](https://github.com/MdAbdurRazzaq/exetav/releases); this document does not state that a `v0.3.2` release exists. It is a beta, not a production certification. The JSON schema and exit codes are unchanged; some inputs now give a different result, as described in [`beta/RELEASE-NOTES-0.3.2.md`](beta/RELEASE-NOTES-0.3.2.md). **If you use 0.3.1 or earlier, read "Users of earlier versions" there.** This document does not describe a package-index install. Hosted validation results are described under "Tested and untested", each with the commit it ran at; a result for one commit does not validate another commit.
-The changes since Siftelo 0.2.0 are in [`beta/RELEASE-NOTES-0.3.0.md`](beta/RELEASE-NOTES-0.3.0.md), [`beta/RELEASE-NOTES-0.3.1.md`](beta/RELEASE-NOTES-0.3.1.md) and [`beta/RELEASE-NOTES-0.3.2.md`](beta/RELEASE-NOTES-0.3.2.md); how the release files are built is
-in [`beta/BUILD-PROCEDURE.md`](beta/BUILD-PROCEDURE.md). Exetav 0.3.1 was published as the [`v0.3.1` GitHub prerelease](https://github.com/MdAbdurRazzaq/exetav/releases/tag/v0.3.1) (2026-12-17), from commit `2489639`. The repository is `MdAbdurRazzaq/exetav` (renamed from `siftelo`).
+**Version: Exetav 0.4.0.** This document describes Exetav 0.4.0, which checks `file:line` references and reads large or unusual input faster. Publication status: see the project's [GitHub releases page](https://github.com/MdAbdurRazzaq/exetav/releases); this document does not state that a `v0.4.0` release exists. It is a beta, not a production certification. The JSON schema and exit codes are unchanged; some inputs now give a different result, as described in [`beta/RELEASE-NOTES-0.3.2.md`](beta/RELEASE-NOTES-0.3.2.md). **If you use 0.3.1 or earlier, read "Users of earlier versions" there.** This document does not describe a package-index install. Hosted validation results are described under "Tested and untested", each with the commit it ran at; a result for one commit does not validate another commit.
+The changes since Siftelo 0.2.0 are in [`beta/RELEASE-NOTES-0.3.0.md`](beta/RELEASE-NOTES-0.3.0.md), [`beta/RELEASE-NOTES-0.3.1.md`](beta/RELEASE-NOTES-0.3.1.md), [`beta/RELEASE-NOTES-0.3.2.md`](beta/RELEASE-NOTES-0.3.2.md) and [`beta/RELEASE-NOTES-0.4.0.md`](beta/RELEASE-NOTES-0.4.0.md); how the release files are built is
+in [`beta/BUILD-PROCEDURE.md`](beta/BUILD-PROCEDURE.md). Exetav 0.3.1 was published as the [`v0.3.1` GitHub prerelease](https://github.com/MdAbdurRazzaq/exetav/releases/tag/v0.3.1) (2026-12-17), from commit `2489639`, and Exetav 0.3.2 as the `v0.3.2` GitHub prerelease, from commit `8838990`. The repository is `MdAbdurRazzaq/exetav` (renamed from `siftelo`).
 
 **Historical: Siftelo 0.2.0 was published as the [GitHub prerelease `v0.2.0`](https://github.com/MdAbdurRazzaq/siftelo/releases/tag/v0.2.0)** (published 2026-12-01; not on PyPI) and is the
 last release published under the name Siftelo (historical). The earlier release, **0.1.0** (early public beta), remains published and unchanged;
@@ -51,11 +51,11 @@ repository safe to open, and a result is not a security decision or an approval.
 
 ## Install
 
-### Exetav 0.3.2
+### Exetav 0.4.0
 
-Get the files from the [`v0.3.2` release on the project's GitHub releases page](https://github.com/MdAbdurRazzaq/exetav/releases): download
-`exetav-0.3.2-py3-none-any.whl` (the wheel, required) and `SHA256SUMS.txt` into one new folder. The source distribution
-(`exetav-0.3.2.tar.gz`) is optional and is verified separately. **Use only files from that release.** If the release or these files are not
+Get the files from the [`v0.4.0` release on the project's GitHub releases page](https://github.com/MdAbdurRazzaq/exetav/releases): download
+`exetav-0.4.0-py3-none-any.whl` (the wheel, required) and `SHA256SUMS.txt` into one new folder. The source distribution
+(`exetav-0.4.0.tar.gz`) is optional and is verified separately. **Use only files from that release.** If the release or these files are not
 there, no release is available from this document: do not use a copy from any other source, and do not install from a package index (this document does not describe one). Do not mix these files with the Siftelo 0.2.0 files.
 
 **Do not install the wheel unless the check below succeeds. If a hash does not match, do not install that file.**
@@ -63,33 +63,33 @@ there, no release is available from this document: do not use a copy from any ot
 Windows (PowerShell), in the folder that holds the files:
 
 ```powershell
-$line = Get-Content .\SHA256SUMS.txt | Where-Object { $_ -match 'exetav-0\.3\.2-py3-none-any\.whl$' }
+$line = Get-Content .\SHA256SUMS.txt | Where-Object { $_ -match 'exetav-0\.4\.0-py3-none-any\.whl$' }
 $expected = ($line -split '\s+')[0]
-$actual = (Get-FileHash -Algorithm SHA256 .\exetav-0.3.2-py3-none-any.whl).Hash
+$actual = (Get-FileHash -Algorithm SHA256 .\exetav-0.4.0-py3-none-any.whl).Hash
 if ($line -and $actual -eq $expected) { 'WHEEL OK' } else { 'WHEEL MISMATCH: do not install' }
 ```
 
 ```powershell
 # Only after the check printed WHEEL OK.
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\exetav-0.3.2-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\exetav-0.4.0-py3-none-any.whl
 .\.venv\Scripts\exetav.exe --version
 ```
 
 Linux (bash), in the folder that holds the files:
 
 ```bash
-grep 'exetav-0\.3\.2-py3-none-any\.whl$' SHA256SUMS.txt | sha256sum -c -
+grep 'exetav-0\.4\.0-py3-none-any\.whl$' SHA256SUMS.txt | sha256sum -c -
 ```
 
 ```bash
-# Only after the check printed "exetav-0.3.2-py3-none-any.whl: OK".
+# Only after the check printed "exetav-0.4.0-py3-none-any.whl: OK".
 python3 -m venv .venv
-.venv/bin/python -m pip install --no-index --no-deps ./exetav-0.3.2-py3-none-any.whl
+.venv/bin/python -m pip install --no-index --no-deps ./exetav-0.4.0-py3-none-any.whl
 .venv/bin/exetav --version
 ```
 
-Expected output of the version command: `exetav 0.3.2`. A matching hash proves only that the file equals the line in the
+Expected output of the version command: `exetav 0.4.0`. A matching hash proves only that the file equals the line in the
 `SHA256SUMS.txt` you downloaded with it; it does not prove who made either file. The command is `exetav`, and `python -m exetav` works too.
 The full guide, including the source-tree route and troubleshooting, is `beta/INSTALLATION.md`.
 
@@ -157,7 +157,7 @@ the full install guide, including the source-tree route and troubleshooting, is 
 
 ## Run
 
-The commands in this section are for **Exetav 0.3.2** (`exetav`). With the published Siftelo 0.2.0 the same options are used with the `siftelo` command.
+The commands in this section are for **Exetav 0.4.0** (`exetav`). With the published Siftelo 0.2.0 the same options are used with the `siftelo` command.
 
 ```powershell
 exetav --project-root <repo> --handoff <handoff.md> [--manifest <manifest.json>] [--format json|markdown]
@@ -256,7 +256,7 @@ exetav template > handoff.md
 
 ## Demonstration
 
-This walk-through uses the **published Siftelo 0.2.0** files and its `siftelo` command. Exetav 0.3.2 uses the same steps with `exetav` and `exetav-0.3.2` file names.
+This walk-through uses the **published Siftelo 0.2.0** files and its `siftelo` command. Exetav 0.4.0 uses the same steps with `exetav` and `exetav-0.4.0` file names.
 
 The demonstration takes about five minutes and uses two made-up repositories. The builder is in the source
 distribution (`examples/`), not in the wheel, so verify `siftelo-0.2.0.tar.gz` (step 3 above) and extract it first, only after its check printed OK. The complete commands for
@@ -326,6 +326,8 @@ update them. Earlier names (`agent-project-navigator`, `apn-*`) are historical; 
 identifiers in reports and test comments are kept as references.
 
 ## Tested and untested
+
+**Exetav 0.4.0.** This file was written before the hosted run for 0.4.0; see the release notes and release page.
 
 **Exetav 0.3.2.** All 12 hosted configurations, including Git 2.32.0, passed at the released commit `883899003516cff8bff016d2daca35cb01db45fa`, in a private pre-publication run; one macOS Intel job ran in a second attempt. Details, local and independent results and what this does not establish are in `beta/LIMITATIONS.md`, section 1.
 
@@ -468,7 +470,7 @@ Standard `unittest`, using temporary synthetic Git repositories:
 python -m unittest discover -s tests
 ```
 
-The suite contains 907 tests in 0.3.2 (839 in 0.3.1; 799 at 0.3.0; 782 at the accepted baseline plus 17 identity and namespace tests in `tests/test_exe_dev011_identity.py`; 765 at SIF-DEV-010; 725 at SIF-DEV-005A; 713 before SIF-DEV-005; 465 in 0.2.0). Tests that need one platform are skipped on the other. On the Windows 11 machine
+The suite contains 980 tests in 0.4.0 (907 in 0.3.2; 839 in 0.3.1; 799 at 0.3.0; 782 at the accepted baseline plus 17 identity and namespace tests in `tests/test_exe_dev011_identity.py`; 765 at SIF-DEV-010; 725 at SIF-DEV-005A; 713 before SIF-DEV-005; 465 in 0.2.0). Tests that need one platform are skipped on the other. On the Windows 11 machine
 used for the candidate (agent-reported), the 5 POSIX permission-bit tests are skipped and the 4 tests that remove access
 with a Windows ACL run. The accepted v0.2.0 independent Linux validation (Linux, Python 3.13.5, Git 2.47.3, unprivileged
 account) ran the 5 POSIX permission-bit tests, and they passed; its 5 skips were Windows-only tests (see "Tested and

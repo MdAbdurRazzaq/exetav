@@ -1,6 +1,6 @@
 # Exetav: security guidance (written for 0.2.0, published as Siftelo)
 
-> **Version note.** This document describes Exetav `0.3.2`. Publication status: see the project's GitHub releases page. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. Exetav 0.3.0 adds one Git status option (`-z`) to the allowlisted status command and no other command. The guidance below applies to it unchanged.
+> **Version note.** This document describes Exetav `0.4.0`. Publication status: see the project's GitHub releases page. Statements about Siftelo `0.2.0` are historical records of the release published under the old name. This document does not state whether any release page, package-index project or website exists: check the project's GitHub releases page. Hosted-validation results are quoted only where they are recorded in `beta/LIMITATIONS.md` and `README.md`; none is claimed here for the final commit. Exetav 0.3.0 adds one Git status option (`-z`) to the allowlisted status command and no other command. The guidance below applies to it unchanged.
 
 ## 1. Read this first
 
@@ -48,6 +48,8 @@ Do not treat an Exetav result as a security decision, as an approval, or as evid
    repository. Read a report before you paste it into a terminal, a chat or a ticket.
 5. **Check a report before you share it.** Reports contain absolute local paths, the branch name, changed file
    names (up to 200) and quoted handoff lines. See `PRIVACY.md`.
+6. **Leave the repository alone while Exetav runs, and use a timeout for input you did not write.** A change made
+   during a run can go unnoticed, and a large or crafted manifest can take a long time (`LIMITATIONS.md`, L-44 and L-46).
 6. **Do not put secrets in a handoff.** Tokens, passwords, private URLs and customer data must never be written
    into a handoff or a manifest.
 7. **Do not rely on exit code 0.** It means no contradiction was found by these checks. It is not verified
