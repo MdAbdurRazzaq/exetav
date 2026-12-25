@@ -256,7 +256,7 @@ exetav template > handoff.md
 
 ## Demonstration
 
-This walk-through uses the **published Siftelo 0.2.0** files and its `siftelo` command. Exetav 0.3.0 uses the same steps with `exetav` and `exetav-0.3.1` file names.
+This walk-through uses the **published Siftelo 0.2.0** files and its `siftelo` command. Exetav 0.3.2 uses the same steps with `exetav` and `exetav-0.3.2` file names.
 
 The demonstration takes about five minutes and uses two made-up repositories. The builder is in the source
 distribution (`examples/`), not in the wheel, so verify `siftelo-0.2.0.tar.gz` (step 3 above) and extract it first, only after its check printed OK. The complete commands for
