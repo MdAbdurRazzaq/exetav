@@ -17,6 +17,12 @@ The published 0.1.0 early beta ([`v0.1.0`](https://github.com/MdAbdurRazzaq/sift
 published and is not withdrawn. It receives no backported fixes. No earlier version has
 been published.
 
+## Fixed in 0.4.0
+
+Releases 0.3.2 and earlier, including Siftelo 0.1.0 and 0.2.0, can take a very long time on crafted handoff or manifest
+text. Upgrade to 0.4.0. Affected versions, measurements and time limits to use meanwhile are in
+[GHSA-5435-27xc-47mw](https://github.com/MdAbdurRazzaq/exetav/security/advisories/GHSA-5435-27xc-47mw) (Moderate).
+
 ## Fixed in 0.3.2
 
 Releases 0.1.0, 0.2.0, 0.3.0 and 0.3.1 can read outside the project root, or report a match that is not one, when
